@@ -1,0 +1,11 @@
+[package]
+name = "asr-probe"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tinyasr = { path = "../../vendor/tinyasr" }
+hound = "3.5"
+
+[profile.release]
+opt-level = 3

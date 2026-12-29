@@ -1,0 +1,14 @@
+{
+  "name": "murmur",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Murmur - offline dictation for Windows",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

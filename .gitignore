@@ -1,0 +1,25 @@
+# deps / build
+node_modules/
+build.log
+
+# rust
+src-tauri/target/
+tools/asr-probe/target/
+tools/asr-probe/Cargo.lock
+
+# models (40 MB; fetch with scripts/fetch_models.py)
+src-tauri/resources/models/*.tzf
+src-tauri/resources/models/*.onnx
+src-tauri/resources/models/*.bin
+src-tauri/resources/models/*.tpar
+src-tauri/resources/models/*.gz
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+
+# tauri generated
+src-tauri/gen/
+src-tauri/icons/android/
+src-tauri/icons/ios/

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Murmur</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#mg)"/>
+        <rect x="1" y="1" width="30" height="30" rx="9" stroke="rgba(255,255,255,.14)"/>
+        <g fill="#0b0c12">
+          <rect x="7" y="13" width="2.6" height="6" rx="1.3"/>
+          <rect x="11" y="10" width="2.6" height="12" rx="1.3"/>
+          <rect x="15" y="7.5" width="2.6" height="17" rx="1.3"/>
+          <rect x="19" y="10" width="2.6" height="12" rx="1.3"/>
+          <rect x="23" y="13" width="2.6" height="6" rx="1.3"/>
+        </g>
+        <defs>
+          <linearGradient id="mg" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#b1a5ff"/><stop offset="1" stop-color="#38e8c8"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span class="brand-name">Murmur</span>
+      <span class="brand-tag">local</span>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-page="home">
+        <svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg>
+        Dictations
+      </button>
+      <button class="nav-item" data-page="dictionary">
+        <svg viewBox="0 0 24 24"><path d="M5 4.5h9a3 3 0 0 1 3 3V19a2.5 2.5 0 0 0-2.5-2.5H5V4.5z"/><path d="M17 7.5h2v9.8"/><path d="M9 8h4.5M9 11.5h4.5"/></svg>
+        Dictionary
+      </button>
+      <button class="nav-item" data-page="snippets">
+        <svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h5.5L10 21l8-10.5h-5.5L13 3z"/></svg>
+        Snippets
+      </button>
+      <button class="nav-item" data-page="style">
+        <svg viewBox="0 0 24 24"><path d="M5 18.5 10 5.5l5 13M6.8 14.5h6.4"/><path d="M17.5 17.5h.01M20 14h.01"/></svg>
+        Style
+      </button>
+      <button class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.6 7.8l1.9 1.1M17.5 15.1l1.9 1.1M4.6 16.2l1.9-1.1M17.5 8.9l1.9-1.1"/></svg>
+        Settings
+      </button>
+    </nav>
+
+    <div class="side-bottom">
+      <div class="engine-card" id="engineCard">
+        <div class="engine-row"><span class="dot" id="engineDot"></span><span id="engineLabel">Loading engine…</span></div>
+        <div class="engine-hint">Hold <span id="hotkeyHint"></span> to dictate</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="content" id="content">
+
+    <!-- Home -->
+    <section class="page active" id="page-home">
+      <header class="page-head">
+        <div>
+          <h1>Dictations</h1>
+          <p class="sub">Everything you've spoken. Transcribed on this device, never uploaded.</p>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input id="searchInput" type="text" placeholder="Search transcripts…" autocomplete="off" spellcheck="false">
+        </div>
+      </header>
+      <div class="stats" id="statsRow"></div>
+      <div class="feed" id="feed"></div>
+    </section>
+
+    <!-- Dictionary -->
+    <section class="page" id="page-dictionary">
+      <header class="page-head">
+        <div>
+          <h1>Dictionary</h1>
+          <p class="sub">Names and jargon Murmur should always hear right. Phrases bias the recognizer toward them; a replacement swaps the text after transcription.</p>
+        </div>
+      </header>
+      <form class="add-row" id="dictForm" autocomplete="off">
+        <input id="dictPhrase" type="text" placeholder="Phrase — e.g. Acme" spellcheck="false">
+        <input id="dictReplacement" type="text" placeholder="Replacement (optional) — e.g. panel.example.com" spellcheck="false">
+        <button class="btn primary" type="submit">Add word</button>
+      </form>
+      <div class="list" id="dictList"></div>
+    </section>
+
+    <!-- Snippets -->
+    <section class="page" id="page-snippets">
+      <header class="page-head">
+        <div>
+          <h1>Snippets</h1>
+          <p class="sub">Say the trigger, get the expansion. Whole-phrase match, case-insensitive — “my email” becomes whatever you set.</p>
+        </div>
+      </header>
+      <form class="add-row" id="snipForm" autocomplete="off">
+        <input id="snipTrigger" type="text" placeholder="Trigger — e.g. my email" spellcheck="false">
+        <input id="snipExpansion" type="text" placeholder="Expansion — e.g. name@example.com" spellcheck="false">
+        <button class="btn primary" type="submit">Add snippet</button>
+      </form>
+      <div class="list" id="snipList"></div>
+    </section>
+
+    <!-- Style -->
+    <section class="page" id="page-style">
+      <header class="page-head">
+        <div>
+          <h1>Style</h1>
+          <p class="sub">How Murmur shapes the text it inserts. Punctuation and capitalization come from the speech model itself.</p>
+        </div>
+      </header>
+
+      <div class="style-grid" id="styleGrid">
+        <button class="style-card" data-style="formal">
+          <div class="style-top"><span class="style-name">Formal</span><span class="style-check"></span></div>
+          <div class="style-cap">Caps + full punctuation</div>
+          <div class="style-sample">“Hey, are you free for lunch tomorrow? Let's do 12 if that works for you.”</div>
+        </button>
+        <button class="style-card" data-style="casual">
+          <div class="style-top"><span class="style-name">Casual</span><span class="style-check"></span></div>
+          <div class="style-cap">Caps + less punctuation</div>
+          <div class="style-sample">“Hey are you free for lunch tomorrow? Let's do 12 if that works for you”</div>
+        </button>
+        <button class="style-card" data-style="very_casual">
+          <div class="style-top"><span class="style-name">Very casual</span><span class="style-check"></span></div>
+          <div class="style-cap">No caps + less punctuation</div>
+          <div class="style-sample">“hey are you free for lunch tomorrow? let's do 12 if that works for you”</div>
+        </button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">AI cleanup <span class="beta">optional</span></div>
+            <div class="panel-sub">Runs one extra pass through any OpenAI-compatible chat endpoint after transcription. Off by default; Murmur works fully offline without it.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="setCleanupEnabled"><span class="track"></span></label>
+        </div>
+        <div class="form-grid" id="cleanupFields">
+          <label class="field"><span>Base URL</span><input id="setCleanupBase" type="text" spellcheck="false" placeholder="https://api.openai.com/v1"></label>
+          <label class="field"><span>API key</span><input id="setCleanupKey" type="password" spellcheck="false" placeholder="sk-…"></label>
+          <label class="field"><span>Model</span><input id="setCleanupModel" type="text" spellcheck="false" placeholder="gpt-4o-mini"></label>
+          <label class="field wide"><span>System prompt</span><textarea id="setCleanupPrompt" rows="3" spellcheck="false"></textarea></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="page" id="page-settings">
+      <header class="page-head">
+        <div>
+          <h1>Settings</h1>
+          <p class="sub">Murmur runs as one local process: a keyboard hook, a microphone capture stream, and tinyasr. Nothing leaves this machine unless you turn on AI cleanup.</p>
+        </div>
+      </header>
+
+      <div class="panel">
+        <div class="setting-row">
+          <div><div class="setting-title">Push-to-talk hotkey</div><div class="setting-sub">Hold the two keys together, speak, release. Esc cancels.</div></div>
+          <select id="setHotkey" class="select">
+            <option value="ctrl+win">Ctrl + Win</option>
+            <option value="ctrl+shift">Ctrl + Shift</option>
+            <option value="ctrl+alt">Ctrl + Alt</option>
+            <option value="alt+shift">Alt + Shift</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Language</div><div class="setting-sub">Auto uses tinylid to pick between English, Russian and Ukrainian from your first second of speech.</div></div>
+          <select id="setLanguage" class="select">
+            <option value="auto">Auto-detect</option>
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+            <option value="uk">Українська</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Insert method</div><div class="setting-sub">Paste is instant and works nearly everywhere. Type sends unicode keystrokes without touching your clipboard.</div></div>
+          <div class="segmented" id="setInsert">
+            <button data-value="paste">Paste</button>
+            <button data-value="type">Type</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="setting-row">
+          <div><div class="setting-title">Context awareness</div><div class="setting-sub">Bias recognition with the focused window's title and your dictionary terms.</div></div>
+          <label class="switch"><input type="checkbox" id="setContext"><span class="track"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Restore clipboard</div><div class="setting-sub">Put your previous clipboard text back after pasting the transcript.</div></div>
+          <label class="switch"><input type="checkbox" id="setRestore"><span class="track"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Save audio</div><div class="setting-sub">Keep a 16 kHz WAV of each dictation so you can replay it from the feed.</div></div>
+          <label class="switch"><input type="checkbox" id="setSaveAudio"><span class="track"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Sounds</div><div class="setting-sub">Play a soft chime when dictation starts.</div></div>
+          <label class="switch"><input type="checkbox" id="setSounds"><span class="track"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Low CPU mode</div><div class="setting-sub">Fewer full-context re-decodes while you speak. Saves battery on older laptops.</div></div>
+          <label class="switch"><input type="checkbox" id="setLowCpu"><span class="track"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Launch at login</div><div class="setting-sub">Start Murmur in the tray when you sign in to Windows.</div></div>
+          <label class="switch"><input type="checkbox" id="setAutostart"><span class="track"></span></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="setting-row">
+          <div><div class="setting-title">Data folder</div><div class="setting-sub" id="dataDirSub">History, settings and recorded audio live here.</div></div>
+          <div class="row-actions">
+            <button class="btn" id="btnOpenData">Open folder</button>
+            <button class="btn danger" id="btnClearHistory">Clear history</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="about" id="aboutLine">Murmur 0.1.0 · tinyasr (Apache-2.0) · offline</div>
+    </section>
+
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

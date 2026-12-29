@@ -1,0 +1,511 @@
+/* Murmur hub – vanilla JS over the Tauri global API */
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+
+const $ = (id) => document.getElementById(id);
+
+let settings = null;
+let engine = null;
+let stats = null;
+let history = [];
+let dictionary = [];
+let snippets = [];
+let currentAudio = null;
+let currentAudioBtn = null;
+let searchTimer = null;
+
+// ------------------------------- svg icons -------------------------------
+// Static inline SVG only — all transcript/user text is inserted with textContent.
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7"/></svg>',
+};
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 1400);
+}
+
+function fmtTime(ts) {
+  return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function fmtDay(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const sameDay = (a, b) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (sameDay(d, now)) return "Today";
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (sameDay(d, y)) return "Yesterday";
+  return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+}
+
+function fmtDuration(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${s % 60}s`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+const HOTKEY_LABELS = {
+  "ctrl+win": "Ctrl + Win",
+  "ctrl+shift": "Ctrl + Shift",
+  "ctrl+alt": "Ctrl + Alt",
+  "alt+shift": "Alt + Shift",
+};
+
+function hotkeyKeys() {
+  return (settings.hotkey || "ctrl+win").split("+").map((k) => {
+    if (k === "ctrl") return "Ctrl";
+    if (k === "win") return "Win";
+    if (k === "shift") return "Shift";
+    if (k === "alt") return "Alt";
+    return k;
+  });
+}
+
+function hotkeyMarkup() {
+  return hotkeyKeys().map((k) => `<kbd>${k}</kbd>`).join('<span class="plus">+</span>');
+}
+
+// ------------------------------- navigation -------------------------------
+document.querySelectorAll(".nav-item").forEach((btn) => {
+  btn.addEventListener("click", () => showPage(btn.dataset.page));
+});
+
+function showPage(name) {
+  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === name));
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === `page-${name}`));
+  $("content").scrollTop = 0;
+}
+
+// ------------------------------- engine -------------------------------
+function renderEngine() {
+  const dot = $("engineDot");
+  const label = $("engineLabel");
+  const card = $("engineCard");
+  dot.className = "dot";
+  if (engine && engine.ready) {
+    dot.classList.add("ok");
+    label.textContent = "Local engine · ready";
+    card.title = `Models: ${(engine.langs || []).join(", ")}`;
+  } else if (engine && engine.error) {
+    dot.classList.add("err");
+    label.textContent = "Engine error";
+    card.title = engine.error;
+  } else {
+    dot.classList.add("loading");
+    label.textContent = "Loading engine…";
+  }
+  $("hotkeyHint").innerHTML = hotkeyMarkup();
+  if (settings) {
+    $("aboutLine").textContent =
+      "Murmur 0.1.0 · tinyasr (Apache-2.0) · offline" +
+      (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
+  }
+}
+
+// ------------------------------- stats + feed -------------------------------
+function renderStats() {
+  const row = $("statsRow");
+  row.innerHTML = "";
+  if (!stats) return;
+  const cards = [
+    { label: "Words dictated", value: stats.total_words.toLocaleString(), hint: `${stats.total_dictations.toLocaleString()} dictations` },
+    { label: "Today", value: stats.words_today.toLocaleString(), hint: `${stats.dictations_today} dictations today` },
+    { label: "Avg. response", value: `${stats.avg_ms}`, unit: "ms", hint: "release → inserted" },
+    { label: "Speech", value: fmtDuration(stats.total_duration_ms), hint: "total recorded" },
+  ];
+  for (const c of cards) {
+    const card = el("div", "stat");
+    const v = el("div", "stat-value", c.value);
+    if (c.unit) {
+      const u = el("span", "unit", c.unit);
+      v.appendChild(u);
+    }
+    card.appendChild(v);
+    card.appendChild(el("div", "stat-label", c.label));
+    card.appendChild(el("div", "stat-hint", c.hint));
+    row.appendChild(card);
+  }
+}
+
+function actionBtn(icon, title, handler, cls) {
+  const b = el("button", "icon-btn" + (cls ? " " + cls : ""));
+  b.innerHTML = ICONS[icon];
+  b.title = title;
+  b.addEventListener("click", handler);
+  return b;
+}
+
+function renderFeed() {
+  const feed = $("feed");
+  feed.innerHTML = "";
+  if (!history.length) {
+    const e = el("div", "empty");
+    const strong = el("strong", null, $("searchInput").value.trim() ? "No matches" : "No dictations yet");
+    e.appendChild(strong);
+    e.appendChild(
+      document.createTextNode(
+        $("searchInput").value.trim()
+          ? "Try another word or clear the search."
+          : `Hold ${HOTKEY_LABELS[settings ? settings.hotkey : "ctrl+win"] || "Ctrl + Win"} and start talking. Transcripts appear here, on this device.`
+      )
+    );
+    feed.appendChild(e);
+    return;
+  }
+  let lastDay = null;
+  for (const h of history) {
+    const day = fmtDay(h.ts);
+    if (day !== lastDay) {
+      feed.appendChild(el("div", "day-label", day));
+      lastDay = day;
+    }
+    const card = el("article", "dict");
+    card.appendChild(el("div", "dict-text", h.text || h.raw || ""));
+
+    const meta = el("div", "dict-meta");
+    meta.appendChild(el("span", "chip", h.app || "unknown"));
+    meta.appendChild(el("span", null, fmtTime(h.ts)));
+    meta.appendChild(el("span", "meta-dot", "·"));
+    meta.appendChild(el("span", null, `${h.ms} ms`));
+    meta.appendChild(el("span", "meta-dot", "·"));
+    meta.appendChild(el("span", null, `${h.words} words`));
+    if (h.lang) {
+      meta.appendChild(el("span", "meta-dot", "·"));
+      meta.appendChild(el("span", null, h.lang.toUpperCase()));
+    }
+
+    const actions = el("div", "dict-actions");
+    if (h.audio) {
+      actions.appendChild(actionBtn("play", "Play audio", () => playAudio(h, actions.firstChild)));
+    }
+    actions.appendChild(
+      actionBtn("copy", "Copy transcript", async () => {
+        await invoke("copy_text", { text: h.text || h.raw || "" });
+        toast("Copied to clipboard");
+      })
+    );
+    actions.appendChild(
+      actionBtn("trash", "Delete", async () => {
+        await invoke("delete_history", { id: h.id });
+        if (currentAudio) {
+          currentAudio.pause();
+          currentAudio = null;
+        }
+        await refreshHistory();
+      }, "danger")
+    );
+    meta.appendChild(actions);
+    card.appendChild(meta);
+    feed.appendChild(card);
+  }
+}
+
+async function playAudio(h, btn) {
+  if (currentAudio && currentAudioBtn === btn) {
+    currentAudio.pause();
+    currentAudio = null;
+    btn.classList.remove("playing");
+    btn.innerHTML = ICONS.play;
+    currentAudioBtn = null;
+    return;
+  }
+  if (currentAudio) {
+    currentAudio.pause();
+    if (currentAudioBtn) {
+      currentAudioBtn.classList.remove("playing");
+      currentAudioBtn.innerHTML = ICONS.play;
+    }
+  }
+  const b64 = await invoke("get_audio", { id: h.id });
+  if (!b64) {
+    toast("Audio not found");
+    return;
+  }
+  const audio = new Audio("data:audio/wav;base64," + b64);
+  currentAudio = audio;
+  currentAudioBtn = btn;
+  btn.classList.add("playing");
+  btn.innerHTML = ICONS.stop;
+  audio.onended = () => {
+    btn.classList.remove("playing");
+    btn.innerHTML = ICONS.play;
+    if (currentAudio === audio) {
+      currentAudio = null;
+      currentAudioBtn = null;
+    }
+  };
+  audio.play().catch(() => toast("Could not play audio"));
+}
+
+async function refreshHistory() {
+  const q = $("searchInput").value.trim();
+  const [h, s] = await Promise.all([
+    invoke("list_history", { query: q || null }),
+    invoke("get_stats"),
+  ]);
+  history = h;
+  stats = s;
+  renderStats();
+  renderFeed();
+}
+
+// ------------------------------- dictionary / snippets -------------------------------
+function renderList(containerId, items, kind) {
+  const box = $(containerId);
+  box.innerHTML = "";
+  if (!items.length) {
+    const e = el("div", "empty");
+    e.appendChild(el("strong", null, kind === "dict" ? "No dictionary words yet" : "No snippets yet"));
+    e.appendChild(
+      document.createTextNode(
+        kind === "dict"
+          ? "Add names, products and jargon above. They bias the recognizer so the speech model hears them right."
+          : "Add a spoken trigger and what it should expand to. “my email” → your address, “my signature” → your block."
+      )
+    );
+    box.appendChild(e);
+    return;
+  }
+  for (const item of items) {
+    const row = el("div", "row" + (item.enabled ? "" : " disabled"));
+    const main = el("div", "row-main");
+    main.appendChild(el("div", "row-title", kind === "dict" ? item.phrase : item.trigger));
+    const sub = el("div", "row-sub");
+    const text = kind === "dict" ? item.replacement : item.expansion;
+    if (text) {
+      sub.appendChild(el("span", "arrow", "→"));
+      sub.appendChild(document.createTextNode(text));
+    } else {
+      sub.textContent = kind === "dict" ? "Recognition only — no replacement" : "No expansion set";
+    }
+    main.appendChild(sub);
+    row.appendChild(main);
+
+    const sw = el("label", "switch");
+    const cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = !!item.enabled;
+    cb.addEventListener("change", async () => {
+      if (kind === "dict") {
+        dictionary = await invoke("update_dictionary", {
+          id: item.id,
+          phrase: item.phrase,
+          replacement: item.replacement,
+          enabled: cb.checked,
+        });
+      } else {
+        snippets = await invoke("update_snippet", {
+          id: item.id,
+          trigger: item.trigger,
+          expansion: item.expansion,
+          enabled: cb.checked,
+        });
+      }
+      renderList(containerId, kind === "dict" ? dictionary : snippets, kind);
+    });
+    sw.appendChild(cb);
+    sw.appendChild(el("span", "track"));
+    row.appendChild(sw);
+
+    row.appendChild(
+      actionBtn("trash", "Delete", async () => {
+        if (kind === "dict") {
+          dictionary = await invoke("delete_dictionary", { id: item.id });
+        } else {
+          snippets = await invoke("delete_snippet", { id: item.id });
+        }
+        renderList(containerId, kind === "dict" ? dictionary : snippets, kind);
+      }, "danger")
+    );
+    box.appendChild(row);
+  }
+}
+
+function renderDictionary() {
+  renderList("dictList", dictionary, "dict");
+}
+function renderSnippets() {
+  renderList("snipList", snippets, "snippet");
+}
+
+$("dictForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const phrase = $("dictPhrase").value.trim();
+  if (!phrase) return;
+  try {
+    dictionary = await invoke("add_dictionary", { phrase, replacement: $("dictReplacement").value.trim() });
+    $("dictPhrase").value = "";
+    $("dictReplacement").value = "";
+    renderDictionary();
+    $("dictPhrase").focus();
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+$("snipForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const trigger = $("snipTrigger").value.trim();
+  if (!trigger) return;
+  try {
+    snippets = await invoke("add_snippet", { trigger, expansion: $("snipExpansion").value.trim() });
+    $("snipTrigger").value = "";
+    $("snipExpansion").value = "";
+    renderSnippets();
+    $("snipTrigger").focus();
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+// ------------------------------- style page -------------------------------
+function renderStyle() {
+  document.querySelectorAll(".style-card").forEach((c) => {
+    c.classList.toggle("selected", c.dataset.style === settings.style);
+  });
+  $("setCleanupEnabled").checked = !!settings.cleanup_enabled;
+  $("cleanupFields").classList.toggle("disabled", !settings.cleanup_enabled);
+  $("setCleanupBase").value = settings.cleanup_base_url || "";
+  $("setCleanupKey").value = settings.cleanup_api_key || "";
+  $("setCleanupModel").value = settings.cleanup_model || "";
+  $("setCleanupPrompt").value = settings.cleanup_prompt || "";
+}
+
+document.querySelectorAll(".style-card").forEach((c) => {
+  c.addEventListener("click", async () => {
+    settings.style = c.dataset.style;
+    renderStyle();
+    await persist();
+    toast(`Style set to ${c.querySelector(".style-name").textContent}`);
+  });
+});
+
+function bindCleanupField(id, key) {
+  $(id).addEventListener("change", async () => {
+    settings[key] = $(id).value;
+    await persist();
+  });
+}
+bindCleanupField("setCleanupBase", "cleanup_base_url");
+bindCleanupField("setCleanupKey", "cleanup_api_key");
+bindCleanupField("setCleanupModel", "cleanup_model");
+bindCleanupField("setCleanupPrompt", "cleanup_prompt");
+$("setCleanupEnabled").addEventListener("change", async () => {
+  settings.cleanup_enabled = $("setCleanupEnabled").checked;
+  renderStyle();
+  await persist();
+});
+
+// ------------------------------- settings page -------------------------------
+function renderSettings() {
+  $("setHotkey").value = settings.hotkey;
+  $("setLanguage").value = settings.language;
+  $("setContext").checked = !!settings.context_aware;
+  $("setRestore").checked = !!settings.restore_clipboard;
+  $("setSaveAudio").checked = !!settings.save_audio;
+  $("setSounds").checked = !!settings.sounds;
+  $("setLowCpu").checked = !!settings.low_cpu;
+  $("setAutostart").checked = !!settings.autostart;
+  document.querySelectorAll("#setInsert button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.value === settings.insert_method);
+  });
+  if (engine && engine.model_dir) {
+    $("dataDirSub").textContent = `History, settings and recorded audio live in the app data folder. Models: ${engine.model_dir}`;
+  }
+}
+
+$("setHotkey").addEventListener("change", async () => {
+  settings.hotkey = $("setHotkey").value;
+  await persist();
+  renderEngine();
+  toast("Hotkey updated");
+});
+$("setLanguage").addEventListener("change", async () => {
+  settings.language = $("setLanguage").value;
+  await persist();
+});
+document.querySelectorAll("#setInsert button").forEach((b) => {
+  b.addEventListener("click", async () => {
+    settings.insert_method = b.dataset.value;
+    renderSettings();
+    await persist();
+  });
+});
+
+function bindToggle(id, key) {
+  $(id).addEventListener("change", async () => {
+    settings[key] = $(id).checked;
+    await persist();
+  });
+}
+bindToggle("setContext", "context_aware");
+bindToggle("setRestore", "restore_clipboard");
+bindToggle("setSaveAudio", "save_audio");
+bindToggle("setSounds", "sounds");
+bindToggle("setLowCpu", "low_cpu");
+bindToggle("setAutostart", "autostart");
+
+$("btnOpenData").addEventListener("click", () => invoke("open_data_dir"));
+$("btnClearHistory").addEventListener("click", async () => {
+  if (!confirm("Delete every transcript and recording? This cannot be undone.")) return;
+  await invoke("clear_history");
+  await refreshHistory();
+  toast("History cleared");
+});
+
+// ------------------------------- misc -------------------------------
+$("searchInput").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(refreshHistory, 160);
+});
+
+async function persist() {
+  try {
+    settings = await invoke("save_settings", { newSettings: settings });
+  } catch (e) {
+    toast(`Could not save: ${e}`);
+  }
+}
+
+// ------------------------------- boot -------------------------------
+async function init() {
+  settings = await invoke("get_settings");
+  engine = await invoke("get_engine_status");
+  renderEngine();
+  renderSettings();
+  renderStyle();
+  renderDictionary();
+  renderSnippets();
+  await refreshHistory();
+  await Promise.all([
+    invoke("list_dictionary").then((d) => { dictionary = d; renderDictionary(); }),
+    invoke("list_snippets").then((s) => { snippets = s; renderSnippets(); }),
+  ]);
+
+  await listen("history-changed", () => { refreshHistory(); });
+  await listen("engine-ready", (e) => { engine = e.payload; renderEngine(); renderSettings(); });
+  await listen("engine-error", (e) => { engine = { ready: false, error: e.payload, langs: [], model_dir: engine ? engine.model_dir : "" }; renderEngine(); toast("Engine error — see Settings"); });
+}
+
+init().catch((e) => {
+  console.error(e);
+  document.body.appendChild(el("div", "empty", "Failed to start: " + e));
+});
