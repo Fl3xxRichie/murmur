@@ -7,12 +7,13 @@ Built as a faster, private alternative to Wispr Flow, powered by
 
 - **Streaming**: live partial text in a pill overlay while you speak, final text with punctuation and
   capitalization when you release.
-- **Fast**: ~130 ms from key release to inserted text on the dev laptop (Wispr Flow's own history DB
+- **Fast**: ~150 ms from key release to inserted text on the dev laptop (Wispr Flow's own history DB
   averaged 770–1700 ms end-to-end for the same user).
 - **Local**: audio never leaves the machine. History is a local SQLite file; recordings are WAVs in the
   app data folder.
-- **Context aware**: biases the recognizer with the focused window title + your dictionary so product
-  names (Acme, Acme Cloud, Acme Notes, Acme Firewall…) decode correctly.
+- **Context aware**: dictionary phrases bias tinyasr's shallow-fusion decoder (score 3.0 — the value
+  that rescued Acme/Acme Cloud without hotword loops; 4.0+ hallucinated repeats in testing). Without
+  dictionary entries it falls back to auto-extracted rare words from the focused window title.
 - **Multilingual**: ships `en-ru-uk` + `tinylid` for auto language detection.
 
 ## Features
@@ -49,6 +50,15 @@ npm run build                       # npx tauri build -> NSIS installer
 
 Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.0_x64-setup.exe`.
 For iteration: `npm run dev` (debug build; the model runs unoptimised, use release for real use).
+
+## Importing your Wispr Flow dictionary
+
+```bash
+python scripts/import_wispr.py     # reads %APPDATA%\Wispr Flowlow.sqlite -> Murmur dictionary
+```
+
+Copies every live Wispr Flow dictionary entry (phrase + replacement) into Murmur, skipping
+duplicates. The script reads a copy of the Wispr DB, so it works whether or not Wispr Flow is running.
 
 ## Using it
 
@@ -116,7 +126,7 @@ src-tauri/          Rust app
   resources/models/ fetched models (gitignored)
 vendor/tinyasr/     tinyasr crate source, pinned (Apache-2.0)
 tools/asr-probe/    CLI probe used to benchmark tinyasr on a WAV
-scripts/            fetch_models.py, make_icon.py
+scripts/            fetch_models.py, import_wispr.py, make_icon.py, cdp.mjs (WebView CDP driver)
 docs/               wispr-flow-teardown.md (RE notes on the app this replaces)
 ```
 
@@ -128,7 +138,12 @@ into `%APPDATA%\cc.crenel.murmur\models\` and wired in `engine.rs` (one model pe
 covers 78 languages for detection).
 
 Measured on the dev laptop (8 threads, 4 used): models load in ~0.3 s, 14.5 s of audio transcribes at
-~1.7–2.4× realtime with streaming re-decodes, and `finish()` (key-release latency) takes ~130 ms.
+~1.7–2.4× realtime with streaming re-decodes, `finish()` takes ~130–275 ms, and key-release → inserted
+text measured 150 ms end-to-end through the app.
+
+Dev helpers (registered as Tauri commands, used for testing): `dev_overlay_preview(mode)` shows the
+pill with canned states, `dev_run_wav(path)` pushes a WAV through the real session pipeline without
+the microphone, `dev_overlay_hide()`.
 
 ## Known limits
 

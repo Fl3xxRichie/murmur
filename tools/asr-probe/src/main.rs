@@ -70,7 +70,16 @@ fn main() {
     let t1 = Instant::now();
     let opt = Options { beam: if beam > 0 { beam } else { Options::default().beam }, low_cpu, ..Options::default() };
     let mut s = Session::new(&models, lang, opt).expect("session");
-    s.set_context(&[("Acme panel Acme Cloud Acme Notes Acme Firewall Acme Ledger Murmur", 1.0)], 0.0);
+    let ctx_mode = std::env::var("CTX").unwrap_or_default();
+    if let Some(phrases) = ctx_mode.strip_prefix("phrases:") {
+        let v: Vec<&str> = phrases.split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).collect();
+        let sc: f32 = std::env::var("CTXSCORE").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+        s.set_context_phrases(&v, sc);
+        println!("context phrases: {:?}", v);
+    } else if ctx_mode == "none" {
+    } else {
+        s.set_context(&[("Acme panel Acme Cloud Acme Notes Acme Firewall Acme Ledger Murmur", 1.0)], 0.0);
+    }
     let mut committed: Vec<Word> = Vec::new();
     let mut partial_seen = 0usize;
     let live = args.get(9).map(|s| s == "live").unwrap_or(false);

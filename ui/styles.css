@@ -184,7 +184,7 @@ kbd {
   position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
   width: 15px; height: 15px; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; pointer-events: none;
 }
-.search input {
+.search input[type="text"] {
   width: 100%;
   height: 36px;
   padding: 0 12px 0 33px;
@@ -196,8 +196,8 @@ kbd {
   outline: none;
   transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
 }
-.search input::placeholder { color: var(--faint); }
-.search input:focus {
+.search input[type="text"]::placeholder { color: var(--faint); }
+.search input[type="text"]:focus {
   border-color: rgba(143, 127, 255, 0.55);
   background: rgba(255, 255, 255, 0.045);
   box-shadow: 0 0 0 3px rgba(143, 127, 255, 0.14);
@@ -286,7 +286,7 @@ input[type="text"], input[type="password"], textarea, .select {
   width: 100%;
 }
 textarea { height: auto; padding: 10px 12px; resize: vertical; line-height: 1.5; }
-input::placeholder, textarea::placeholder { color: var(--faint); }
+input::placeholder, textarea::placeholder { color: #6f7789; }
 input[type="text"]:focus, input[type="password"]:focus, textarea:focus, .select:focus {
   border-color: rgba(143, 127, 255, 0.55);
   background: rgba(255, 255, 255, 0.045);

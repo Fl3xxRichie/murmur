@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::json;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -18,7 +19,11 @@ pub enum EngineCmd {
     Cancel,
     Audio { samples: Vec<f32>, level: f32 },
     SettingsChanged,
+    /// Dev: run a WAV file through the live session pipeline as if the mic had captured it.
+    RunWav { path: String },
 }
+
+static VIRTUAL_MIC: AtomicBool = AtomicBool::new(false);
 
 static TX: OnceLock<Sender<EngineCmd>> = OnceLock::new();
 
@@ -41,7 +46,7 @@ pub fn init(app: AppHandle) {
         .spawn(move || engine_main(app, rx));
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum SessionEnd {
     Done,
     Error,
@@ -133,20 +138,95 @@ fn engine_main(app: AppHandle, rx: Receiver<EngineCmd>) {
             EngineCmd::PttDown => {
                 hide_at = None;
                 if let Some(m) = models.as_ref() {
+                    crate::log_line("engine: session start");
                     let end = session_run(&app, m, lid_model.as_mut(), &rx);
-                    hide_at = match end {
-                        SessionEnd::Done => Some(Instant::now() + Duration::from_millis(950)),
-                        SessionEnd::Error => Some(Instant::now() + Duration::from_millis(2200)),
-                        SessionEnd::Cancelled | SessionEnd::Empty => {
-                            hide_overlay(&app);
-                            None
-                        }
-                    };
+                    crate::log_line(&format!("engine: session end {end:?}"));
+                    hide_at = schedule_hide(end);
+                }
+            }
+            EngineCmd::RunWav { path } => {
+                hide_at = None;
+                if let Some(m) = models.as_ref() {
+                    crate::log_line(&format!("engine: dev wav run {path}"));
+                    let end = run_wav_session(&app, m, lid_model.as_mut(), &path, &rx);
+                    crate::log_line(&format!("engine: session end {end:?}"));
+                    hide_at = schedule_hide(end);
                 }
             }
             _ => {}
         }
     }
+}
+
+fn schedule_hide(end: SessionEnd) -> Option<Instant> {
+    match end {
+        SessionEnd::Done => Some(Instant::now() + Duration::from_millis(950)),
+        SessionEnd::Error => Some(Instant::now() + Duration::from_millis(2200)),
+        SessionEnd::Cancelled | SessionEnd::Empty => None,
+    }
+}
+
+/// Dev helper: spawn a feeder thread that pushes a WAV through the engine as if it were mic audio,
+/// then run the normal session pipeline with the real microphone disabled.
+fn run_wav_session(
+    app: &AppHandle,
+    models: &Models,
+    lid_model: Option<&mut lid::Model>,
+    path: &str,
+    rx: &Receiver<EngineCmd>,
+) -> SessionEnd {
+    let mut reader = match hound::WavReader::open(path) {
+        Ok(r) => r,
+        Err(e) => return fail(app, format!("dev wav: {e}")),
+    };
+    let spec = reader.spec();
+    let ch = spec.channels as usize;
+    let mut mono: Vec<f32> = Vec::new();
+    match spec.sample_format {
+        hound::SampleFormat::Float => {
+            for (i, s) in reader.samples::<f32>().enumerate() {
+                if i % ch == 0 {
+                    if let Ok(v) = s {
+                        mono.push(v);
+                    }
+                }
+            }
+        }
+        hound::SampleFormat::Int => {
+            let scale = 1.0 / (1u64 << (spec.bits_per_sample - 1)) as f32;
+            for (i, s) in reader.samples::<i32>().enumerate() {
+                if i % ch == 0 {
+                    if let Ok(v) = s {
+                        mono.push(v as f32 * scale);
+                    }
+                }
+            }
+        }
+    }
+    let pcm = if spec.sample_rate != 16000 { lid::resample(&mono, spec.sample_rate, 16000) } else { mono };
+    if pcm.is_empty() {
+        return fail(app, "dev wav: empty".into());
+    }
+    let Some(tx) = tx_clone() else {
+        return SessionEnd::Empty;
+    };
+    VIRTUAL_MIC.store(true, Ordering::SeqCst);
+    let feeder = std::thread::spawn(move || {
+        let _ = tx.send(EngineCmd::Audio { samples: Vec::new(), level: 0.0 });
+        let _ = tx.send(EngineCmd::PttDown);
+        for chunk in pcm.chunks(1600) {
+            let rms = (chunk.iter().map(|v| v * v).sum::<f32>() / chunk.len() as f32).sqrt();
+            let level = (rms * 4.0).min(1.0).sqrt();
+            let _ = tx.send(EngineCmd::Audio { samples: chunk.to_vec(), level });
+            std::thread::sleep(Duration::from_millis(85));
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        let _ = tx.send(EngineCmd::PttUp);
+    });
+    let end = session_run(app, models, lid_model, rx);
+    let _ = feeder.join();
+    VIRTUAL_MIC.store(false, Ordering::SeqCst);
+    end
 }
 
 fn hide_overlay(app: &AppHandle) {
@@ -156,7 +236,7 @@ fn hide_overlay(app: &AppHandle) {
     let _ = app.emit("overlay-state", json!({"state": "idle"}));
 }
 
-fn position_overlay(app: &AppHandle) {
+pub(crate) fn position_overlay(app: &AppHandle) {
     let Some(win) = app.get_webview_window("overlay") else { return };
     let w = 660.0f64;
     let h = 130.0f64;
@@ -189,22 +269,22 @@ fn make_session<'m>(
     let opt = Options { low_cpu: s.low_cpu, ..Options::default() };
     let mut sess = Session::new(models, lang, opt)?;
     if s.context_aware {
-        let mut owned: Vec<(String, f32)> = Vec::new();
-        let ctx_text = format!("{} — {}", title.trim(), app_name.trim());
-        if !title.trim().is_empty() || !app_name.trim().is_empty() {
-            owned.push((ctx_text, 1.0));
-        }
-        let phrases: Vec<String> = dict
+        // Explicit dictionary phrases with shallow-fusion bonus 3.0: rescues names like "Acme"/"Acme Cloud".
+        // Measured on tinyasr: >= 4.0 makes the beam repeat hotwords over trailing silence; 3.0 stays clean.
+        let phrases: Vec<&str> = dict
             .iter()
             .filter(|d| d.enabled && !d.phrase.trim().is_empty())
-            .map(|d| d.phrase.clone())
+            .map(|d| d.phrase.trim())
+            .take(40)
             .collect();
         if !phrases.is_empty() {
-            owned.push((phrases.join(", "), 0.9));
-        }
-        if !owned.is_empty() {
-            let refs: Vec<(&str, f32)> = owned.iter().map(|(t, w)| (t.as_str(), *w)).collect();
-            sess.set_context(&refs, 0.0);
+            sess.set_context_phrases(&phrases, 3.0);
+        } else {
+            // No dictionary yet: fall back to auto-extracted rare words from the focused window.
+            let ctx_text = format!("{} — {}", title.trim(), app_name.trim());
+            if !title.trim().is_empty() || !app_name.trim().is_empty() {
+                sess.set_context(&[(&ctx_text, 1.0)], 0.0);
+            }
         }
     }
     Ok(sess)
@@ -263,10 +343,17 @@ fn session_run(
     let snippets = state.store.list_snippets();
     let (app_name, title) = insert::foreground_info();
 
+    let prev_hwnd = insert::foreground_hwnd();
     position_overlay(app);
-    if let Some(w) = app.get_webview_window("overlay") {
-        let _ = w.show();
+    // Show without activation: Tauri's show() activates the overlay even with WS_EX_NOACTIVATE.
+    let shown = insert::show_window_no_activate("Murmur Overlay");
+    if !shown {
+        if let Some(w) = app.get_webview_window("overlay") {
+            let _ = w.show();
+        }
     }
+    insert::restore_foreground(prev_hwnd);
+    crate::log_line(&format!("overlay shown={shown} fg={:?}", insert::foreground_info()));
     let hotkey_keys = settings.hotkey_keys();
     let _ = app.emit(
         "overlay-state",
@@ -305,22 +392,29 @@ fn session_run(
         let _ = app.emit("overlay-state", json!({"state": "listening", "app": app_name, "lang": lang, "hotkey": hotkey_keys}));
     }
 
-    // Start microphone capture.
-    let Some(tx) = tx_clone() else {
-        return fail(app, "engine channel unavailable".into());
-    };
-    let mut recorder = match start_capture(tx) {
-        Ok(s) => Some(s),
-        Err(e) => return fail(app, format!("microphone: {e}")),
-    };
+    // Start microphone capture (skipped for the dev WAV feeder).
+    let mut recorder: Option<cpal::Stream> = None;
+    if !VIRTUAL_MIC.load(Ordering::SeqCst) {
+        let Some(tx) = tx_clone() else {
+            return fail(app, "engine channel unavailable".into());
+        };
+        match start_capture(tx) {
+            Ok(s) => recorder = Some(s),
+            Err(e) => return fail(app, format!("microphone: {e}")),
+        }
+    }
 
-    let mut last_lid_try = Instant::now() - Duration::from_secs(1);
-    let mut last_level_emit = Instant::now() - Duration::from_secs(1);
+    let mut last_lid_try = Instant::now();
+    let mut last_level_emit = Instant::now();
     let mut cancelled = false;
+    let mut chunks: usize = 0;
+    let mut peak: f32 = 0.0;
 
     loop {
         match rx.recv() {
             Ok(EngineCmd::Audio { samples, level }) => {
+                chunks += 1;
+                if level > peak { peak = level; }
                 buffer.extend_from_slice(&samples);
                 if last_level_emit.elapsed() >= Duration::from_millis(45) {
                     last_level_emit = Instant::now();
@@ -377,6 +471,7 @@ fn session_run(
             }
             Ok(EngineCmd::PttDown) => {}
             Ok(EngineCmd::SettingsChanged) => {}
+            Ok(EngineCmd::RunWav { .. }) => {}
             Err(_) => {
                 cancelled = true;
                 break;
@@ -387,6 +482,7 @@ fn session_run(
     // Stop the microphone.
     drop(recorder.take());
     let t_up = Instant::now();
+    crate::log_line(&format!("capture: chunks={chunks} peak={peak:.3} samples={} ({} ms), lang={lang:?}", buffer.len(), buffer.len() / 16));
 
     if cancelled {
         return SessionEnd::Cancelled;
@@ -436,6 +532,7 @@ fn session_run(
     let _ = app.emit("overlay-state", json!({"state": "inserting", "text": final_text}));
 
     let mut insert_err: Option<String> = None;
+    crate::log_line(&format!("insert: method={} chars={}", settings.insert_method, final_text.len()));
     if final_text.trim().is_empty() {
         // nothing to insert
     } else if settings.insert_method == "type" {
@@ -494,6 +591,13 @@ fn start_capture(tx: Sender<EngineCmd>) -> Result<cpal::Stream, String> {
     let host = cpal::default_host();
     let device = host.default_input_device().ok_or_else(|| "no input device".to_string())?;
     let cfg = device.default_input_config().map_err(|e| e.to_string())?;
+    crate::log_line(&format!(
+        "audio input: {} fmt={:?} {}Hz {}ch",
+        device,
+        cfg.sample_format(),
+        cfg.sample_rate(),
+        cfg.channels()
+    ));
     let sr = cfg.sample_rate();
     let ch = cfg.channels() as usize;
     let stream_cfg: cpal::StreamConfig = cfg.clone().into();

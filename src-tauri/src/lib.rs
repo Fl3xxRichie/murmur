@@ -133,6 +133,18 @@ fn setup_overlay(app: &AppHandle) {
             let _ = w.set_focusable(false);
         }
     }
+    // The window may not exist the instant setup runs; retry briefly on a helper thread.
+    std::thread::spawn(|| {
+        for _ in 0..40 {
+            if apply_overlay_exstyle() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(150));
+        }
+    });
+}
+
+fn apply_overlay_exstyle() -> bool {
     use windows::core::PCWSTR;
     use windows::Win32::UI::WindowsAndMessaging::{
         FindWindowW, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
@@ -143,9 +155,49 @@ fn setup_overlay(app: &AppHandle) {
             if !hwnd.0.is_null() {
                 let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
                 SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE.0 as isize | WS_EX_TOOLWINDOW.0 as isize);
+                return true;
             }
         }
     }
+    false
+}
+
+/// Dev helper: show the overlay with canned content so the pill can be inspected/screenshotted.
+#[tauri::command]
+fn dev_overlay_preview(app: AppHandle, mode: String) {
+    engine::position_overlay(&app);
+    if let Some(w) = app.get_webview_window("overlay") {
+        let _ = w.show();
+    }
+    match mode.as_str() {
+        "listening" => {
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"listening","app":"chrome","lang":"en","hotkey":["Ctrl","Win"]}));
+            let _ = app.emit("overlay-level", serde_json::json!({"level":0.62}));
+            let _ = app.emit("overlay-text", serde_json::json!({"text":"I also don't think there's a reason why, under the capture page, they should have an Add Capture button."}));
+        }
+        "done" => {
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"done","text":"Deploy the new build to Acme Cloud and check the Acme panel.","ms":214,"app":"chrome","lang":"en"}));
+        }
+        "error" => {
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"error","message":"microphone: no input device"}));
+        }
+        _ => {
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"idle"}));
+        }
+    }
+}
+
+#[tauri::command]
+fn dev_run_wav(path: String) {
+    engine::send_cmd(engine::EngineCmd::RunWav { path });
+}
+
+#[tauri::command]
+fn dev_overlay_hide(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("overlay") {
+        let _ = w.hide();
+    }
+    let _ = app.emit("overlay-state", serde_json::json!({"state":"idle"}));
 }
 
 pub fn run() {
@@ -175,6 +227,9 @@ pub fn run() {
             open_data_dir,
             hide_main,
             quit_app,
+            dev_overlay_preview,
+            dev_overlay_hide,
+            dev_run_wav,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -204,8 +259,8 @@ pub fn run() {
             if let Err(e) = setup_tray(&handle) {
                 log_line(&format!("tray: {e}"));
             }
-            hotkey::install();
             engine::init(handle.clone());
+            hotkey::install();
             Ok(())
         })
         .on_window_event(|window, event| {

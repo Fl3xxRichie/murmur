@@ -61,13 +61,13 @@ pub fn set_paused(p: bool) {
 
 fn mod_bit(vk: u32) -> Option<u32> {
     Some(match vk {
-        0xA2 => LCTRL,
+        0xA2 | 0x11 => LCTRL,
         0xA3 => RCTRL,
         0x5B => LWIN,
         0x5C => RWIN,
-        0xA0 => LSHIFT,
+        0xA0 | 0x10 => LSHIFT,
         0xA1 => RSHIFT,
-        0xA4 => LALT,
+        0xA4 | 0x12 => LALT,
         0xA5 => RALT,
         _ => return None,
     })
@@ -137,8 +137,14 @@ pub fn install() {
         .spawn(|| unsafe {
             let hmod = GetModuleHandleW(None).unwrap_or_default();
             let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(ll_proc), HINSTANCE(hmod.0), 0) {
-                Ok(h) => h,
-                Err(_) => return,
+                Ok(h) => {
+                    crate::log_line("hotkey hook installed");
+                    h
+                }
+                Err(e) => {
+                    crate::log_line(&format!("hotkey hook FAILED: {e}"));
+                    return;
+                }
             };
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {

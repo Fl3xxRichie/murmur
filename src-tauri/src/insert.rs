@@ -1,8 +1,9 @@
 use arboard::Clipboard;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-use windows::core::PWSTR;
+use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND};
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
 };
@@ -10,7 +11,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
     KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_CONTROL, VK_RETURN, VK_TAB, VK_V,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
+use windows::Win32::UI::WindowsAndMessaging::{
+    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
+    SetForegroundWindow, ShowWindow, SW_SHOWNOACTIVATE,
+};
 
 fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
     INPUT {
@@ -56,11 +60,9 @@ pub fn wait_modifiers_up(timeout_ms: u64) {
     }
 }
 
-fn send_ctrl_v() {
+fn send_ctrl_v() -> u32 {
     let inputs = [key(VK_CONTROL, false), key(VK_V, false), key(VK_V, true), key(VK_CONTROL, true)];
-    unsafe {
-        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
-    }
+    unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) }
 }
 
 fn set_clipboard(text: &str) -> Result<(), String> {
@@ -90,12 +92,18 @@ pub fn paste_text(text: &str, restore_clipboard: bool) -> Result<(), String> {
     } else {
         None
     };
+    let fg = foreground_info();
+    crate::log_line(&format!("insert: paste text_len={} prev={} fg={:?}", text.len(), prev.is_some(), fg));
     set_clipboard(text)?;
     sleep(Duration::from_millis(30));
-    send_ctrl_v();
+    let sent = send_ctrl_v();
+    crate::log_line(&format!("insert: sendinput returned {sent}"));
     if let Some(prev) = prev {
-        sleep(Duration::from_millis(400));
-        let _ = set_clipboard(&prev);
+        // Restore the old clipboard text after the target app has read ours (off the hot path).
+        std::thread::spawn(move || {
+            sleep(Duration::from_millis(450));
+            let _ = set_clipboard(&prev);
+        });
     }
     Ok(())
 }
@@ -170,4 +178,49 @@ pub fn foreground_info() -> (String, String) {
         }
         (app, title)
     }
+}
+
+/// HWND of the current foreground window as an isize (0 if none).
+pub fn foreground_hwnd() -> isize {
+    unsafe {
+        let h = GetForegroundWindow();
+        if h.0.is_null() { 0 } else { h.0 as isize }
+    }
+}
+
+/// Give focus back to a window we saved earlier (the overlay must never hold the foreground).
+pub fn restore_foreground(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    unsafe {
+        let target = HWND(hwnd as *mut std::ffi::c_void);
+        let fg = GetForegroundWindow();
+        if fg == target {
+            return;
+        }
+        let fg_tid = GetWindowThreadProcessId(fg, None);
+        let cur_tid = GetCurrentThreadId();
+        let attached = AttachThreadInput(cur_tid, fg_tid, true).as_bool();
+        let _ = SetForegroundWindow(target);
+        let _ = BringWindowToTop(target);
+        if attached {
+            let _ = AttachThreadInput(cur_tid, fg_tid, false);
+        }
+    }
+}
+
+/// Show the overlay window without activating it (ShowWindow(SW_SHOWNOACTIVATE) on the Win32 level,
+/// because Tauri's show() activates even with WS_EX_NOACTIVATE set).
+pub fn show_window_no_activate(title: &str) -> bool {
+    let wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        if let Ok(h) = FindWindowW(PCWSTR::null(), PCWSTR(wide.as_ptr())) {
+            if !h.0.is_null() {
+                let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+                return true;
+            }
+        }
+    }
+    false
 }

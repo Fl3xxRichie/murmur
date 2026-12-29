@@ -14,6 +14,21 @@ let currentAudio = null;
 let currentAudioBtn = null;
 let searchTimer = null;
 
+// The webview can finish loading before Tauri's setup() has managed AppState; retry briefly.
+async function call(cmd, args) {
+  let lastErr;
+  for (let i = 0; i < 80; i++) {
+    try {
+      return await invoke(cmd, args);
+    } catch (e) {
+      lastErr = e;
+      if (!String(e).includes("state not managed")) throw e;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+  throw lastErr;
+}
+
 // ------------------------------- svg icons -------------------------------
 // Static inline SVG only — all transcript/user text is inserted with textContent.
 const ICONS = {
@@ -198,13 +213,13 @@ function renderFeed() {
     }
     actions.appendChild(
       actionBtn("copy", "Copy transcript", async () => {
-        await invoke("copy_text", { text: h.text || h.raw || "" });
+        await call("copy_text", { text: h.text || h.raw || "" });
         toast("Copied to clipboard");
       })
     );
     actions.appendChild(
       actionBtn("trash", "Delete", async () => {
-        await invoke("delete_history", { id: h.id });
+        await call("delete_history", { id: h.id });
         if (currentAudio) {
           currentAudio.pause();
           currentAudio = null;
@@ -234,7 +249,7 @@ async function playAudio(h, btn) {
       currentAudioBtn.innerHTML = ICONS.play;
     }
   }
-  const b64 = await invoke("get_audio", { id: h.id });
+  const b64 = await call("get_audio", { id: h.id });
   if (!b64) {
     toast("Audio not found");
     return;
@@ -258,8 +273,8 @@ async function playAudio(h, btn) {
 async function refreshHistory() {
   const q = $("searchInput").value.trim();
   const [h, s] = await Promise.all([
-    invoke("list_history", { query: q || null }),
-    invoke("get_stats"),
+    call("list_history", { query: q || null }),
+    call("get_stats"),
   ]);
   history = h;
   stats = s;
@@ -305,14 +320,14 @@ function renderList(containerId, items, kind) {
     cb.checked = !!item.enabled;
     cb.addEventListener("change", async () => {
       if (kind === "dict") {
-        dictionary = await invoke("update_dictionary", {
+        dictionary = await call("update_dictionary", {
           id: item.id,
           phrase: item.phrase,
           replacement: item.replacement,
           enabled: cb.checked,
         });
       } else {
-        snippets = await invoke("update_snippet", {
+        snippets = await call("update_snippet", {
           id: item.id,
           trigger: item.trigger,
           expansion: item.expansion,
@@ -328,9 +343,9 @@ function renderList(containerId, items, kind) {
     row.appendChild(
       actionBtn("trash", "Delete", async () => {
         if (kind === "dict") {
-          dictionary = await invoke("delete_dictionary", { id: item.id });
+          dictionary = await call("delete_dictionary", { id: item.id });
         } else {
-          snippets = await invoke("delete_snippet", { id: item.id });
+          snippets = await call("delete_snippet", { id: item.id });
         }
         renderList(containerId, kind === "dict" ? dictionary : snippets, kind);
       }, "danger")
@@ -351,7 +366,7 @@ $("dictForm").addEventListener("submit", async (ev) => {
   const phrase = $("dictPhrase").value.trim();
   if (!phrase) return;
   try {
-    dictionary = await invoke("add_dictionary", { phrase, replacement: $("dictReplacement").value.trim() });
+    dictionary = await call("add_dictionary", { phrase, replacement: $("dictReplacement").value.trim() });
     $("dictPhrase").value = "";
     $("dictReplacement").value = "";
     renderDictionary();
@@ -366,7 +381,7 @@ $("snipForm").addEventListener("submit", async (ev) => {
   const trigger = $("snipTrigger").value.trim();
   if (!trigger) return;
   try {
-    snippets = await invoke("add_snippet", { trigger, expansion: $("snipExpansion").value.trim() });
+    snippets = await call("add_snippet", { trigger, expansion: $("snipExpansion").value.trim() });
     $("snipTrigger").value = "";
     $("snipExpansion").value = "";
     renderSnippets();
@@ -463,10 +478,10 @@ bindToggle("setSounds", "sounds");
 bindToggle("setLowCpu", "low_cpu");
 bindToggle("setAutostart", "autostart");
 
-$("btnOpenData").addEventListener("click", () => invoke("open_data_dir"));
+$("btnOpenData").addEventListener("click", () => call("open_data_dir"));
 $("btnClearHistory").addEventListener("click", async () => {
   if (!confirm("Delete every transcript and recording? This cannot be undone.")) return;
-  await invoke("clear_history");
+  await call("clear_history");
   await refreshHistory();
   toast("History cleared");
 });
@@ -479,7 +494,7 @@ $("searchInput").addEventListener("input", () => {
 
 async function persist() {
   try {
-    settings = await invoke("save_settings", { newSettings: settings });
+    settings = await call("save_settings", { newSettings: settings });
   } catch (e) {
     toast(`Could not save: ${e}`);
   }
@@ -487,8 +502,8 @@ async function persist() {
 
 // ------------------------------- boot -------------------------------
 async function init() {
-  settings = await invoke("get_settings");
-  engine = await invoke("get_engine_status");
+  settings = await call("get_settings");
+  engine = await call("get_engine_status");
   renderEngine();
   renderSettings();
   renderStyle();
@@ -496,13 +511,27 @@ async function init() {
   renderSnippets();
   await refreshHistory();
   await Promise.all([
-    invoke("list_dictionary").then((d) => { dictionary = d; renderDictionary(); }),
-    invoke("list_snippets").then((s) => { snippets = s; renderSnippets(); }),
+    call("list_dictionary").then((d) => { dictionary = d; renderDictionary(); }),
+    call("list_snippets").then((s) => { snippets = s; renderSnippets(); }),
   ]);
 
   await listen("history-changed", () => { refreshHistory(); });
   await listen("engine-ready", (e) => { engine = e.payload; renderEngine(); renderSettings(); });
   await listen("engine-error", (e) => { engine = { ready: false, error: e.payload, langs: [], model_dir: engine ? engine.model_dir : "" }; renderEngine(); toast("Engine error — see Settings"); });
+
+  if (!engine || (!engine.ready && !engine.error)) {
+    const poll = setInterval(async () => {
+      try {
+        const e = await invoke("get_engine_status");
+        if (e.ready || e.error) {
+          engine = e;
+          renderEngine();
+          renderSettings();
+          clearInterval(poll);
+        }
+      } catch (_) {}
+    }, 700);
+  }
 }
 
 init().catch((e) => {
