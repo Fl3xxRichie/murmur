@@ -54,7 +54,7 @@ For iteration: `npm run dev` (debug build; the model runs unoptimised, use relea
 ## Importing your Wispr Flow dictionary
 
 ```bash
-python scripts/import_wispr.py     # reads %APPDATA%\Wispr Flowlow.sqlite -> Murmur dictionary
+python scripts/import_wispr.py     # reads %APPDATA%\Wispr Flow\flow.sqlite -> Murmur dictionary
 ```
 
 Copies every live Wispr Flow dictionary entry (phrase + replacement) into Murmur, skipping
