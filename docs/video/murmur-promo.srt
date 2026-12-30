@@ -1,0 +1,59 @@
+1
+00:00:00,650 --> 00:00:03,010
+Dictation that stays on your machine.
+
+2
+00:00:04,150 --> 00:00:06,600
+Hold Control Shift. Speak. Let go.
+
+3
+00:00:06,900 --> 00:00:09,550
+Your words land right where you're typing.
+
+4
+00:00:10,350 --> 00:00:13,400
+Murmur runs a 38 megabyte speech model on your PC.
+
+5
+00:00:13,450 --> 00:00:17,030
+Fast, private, and completely offline.
+
+6
+00:00:17,500 --> 00:00:19,270
+Teach it your names and jargon.
+
+7
+00:00:19,270 --> 00:00:21,020
+Give every app its own style.
+
+8
+00:00:21,020 --> 00:00:24,100
+Or connect any AI cleanup endpoint you like.
+
+9
+00:00:24,650 --> 00:00:25,350
+No account.
+
+10
+00:00:25,550 --> 00:00:26,120
+No cloud.
+
+11
+00:00:26,350 --> 00:00:27,010
+No subscription.
+
+12
+00:00:27,250 --> 00:00:31,650
+Just your voice, to text, in about 150 milliseconds.
+
+13
+00:00:32,300 --> 00:00:33,050
+Murmur.
+
+14
+00:00:33,250 --> 00:00:34,940
+Offline dictation for Windows.
+
+15
+00:00:35,200 --> 00:00:36,940
+Free and open source on GitHub.

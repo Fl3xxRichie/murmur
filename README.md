@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1A7F4E?style=flat-square"></a>
   <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-1A1A1A?style=flat-square">
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
-  <img alt="Version 0.1.14" src="https://img.shields.io/badge/version-0.1.14-1A1A1A?style=flat-square">
+  <a href="https://github.com/Fl3xxRichie/murmur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Fl3xxRichie/murmur?style=flat-square"></a>
   <img alt="21 tests passing" src="https://img.shields.io/badge/tests-21%20passing-1A7F4E?style=flat-square">
 </p>
 
@@ -22,7 +22,27 @@ machine (INT4 Zipformer via [tinyasr](https://github.com/dkaraush/tinyasr)), str
 floating pill while you talk and inserting the finished transcript into the focused window when you
 let go. No account, no cloud, no subscription, no telemetry.
 
+## Download
+
+[**Download the latest Windows installer**](https://github.com/Fl3xxRichie/murmur/releases/latest) from GitHub Releases. Each release includes `Murmur_<version>_x64-setup.exe` and a `SHA256SUMS.txt` checksum file.
+
 ![Murmur dictations window](docs/screenshots/dictations.png)
+
+## Video
+
+[![Watch the Murmur promo video](docs/video/murmur-poster-16x9.png)](https://github.com/Fl3xxRichie/murmur/releases/download/promo-v1/murmur-promo-16x9-1080p60.mp4)
+
+A 38-second overview with voiceover, original music and sound design, rendered from the real UI.
+
+| File | What it is |
+|---|---|
+| [murmur-promo-16x9-1080p60.mp4](https://github.com/Fl3xxRichie/murmur/releases/download/promo-v1/murmur-promo-16x9-1080p60.mp4) | Main video, 1920x1080 at 60 fps, H.264 + AAC, 38 s |
+| [murmur-promo-9x16-1080x1920-60fps.mp4](https://github.com/Fl3xxRichie/murmur/releases/download/promo-v1/murmur-promo-9x16-1080x1920-60fps.mp4) | Vertical 9:16 cut for Shorts, Reels and TikTok |
+| [murmur-promo-9x16-1080x1920-60fps-captions.mp4](https://github.com/Fl3xxRichie/murmur/releases/download/promo-v1/murmur-promo-9x16-1080x1920-60fps-captions.mp4) | Vertical cut with burned-in captions |
+| [murmur-promo.srt](docs/video/murmur-promo.srt) | Captions for the main video |
+| [murmur-poster-16x9.png](docs/video/murmur-poster-16x9.png) | 16:9 poster frame |
+| [murmur-poster-9x16.png](docs/video/murmur-poster-9x16.png) | 9:16 poster frame |
+| [murmur-thumbnail-16x9.png](docs/video/murmur-thumbnail-16x9.png) | 16:9 hook / thumbnail frame |
 
 ## Screenshots
 
@@ -90,7 +110,7 @@ python scripts/fetch_models.py      # ~40 MB: en-ru-uk.tzf, silero_vad.onnx, tin
 npm run build                       # npx tauri build -> NSIS installer
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Murmur_0.1.14_x64-setup.exe`.
+The installer is written to `src-tauri/target/release/bundle/nsis/`.
 Run it, then launch Murmur from the Start menu. It starts in the tray.
 
 For iteration, `npm run dev` builds a debug binary. The model runs unoptimized in debug builds, so
@@ -237,7 +257,7 @@ vendor/tinyasr/          tinyasr crate source, pinned (Apache-2.0)
 tools/asr-probe/         CLI probe used to benchmark tinyasr on a WAV
 scripts/                 fetch_models.py, import_wispr.py, make_icon.py, cdp.mjs
 docs/                    screenshots/, wispr-flow-teardown.md
-.github/workflows/ci.yml Windows CI: cargo test + node --check
+.github/workflows/     ci.yml (tests) and release.yml (tagged installer builds)
 ```
 
 ## Models
@@ -273,6 +293,20 @@ Debug builds register a few test helpers that are left out of release builds:
 
 To regenerate the app icon (in-app white and black waveform mark) run `python scripts/make_icon.py`.
 It rewrites `app-icon.png` and every PNG and ICO under `src-tauri/icons/`.
+
+### Releasing
+
+Releases are built by [.github/workflows/release.yml](.github/workflows/release.yml) when a `v*` tag is pushed:
+
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `ui/app.js` and `ui/index.html`, and commit.
+2. Tag and push:
+
+```bash
+git tag v0.1.15
+git push origin v0.1.15
+```
+
+The workflow fetches the models, builds the NSIS installer on `windows-latest`, writes `SHA256SUMS.txt`, and publishes a GitHub Release with the installer and checksums. Promo video files are hosted on their own `promo-v1` release, so app releases stay small.
 
 ## Importing your Wispr Flow dictionary
 
