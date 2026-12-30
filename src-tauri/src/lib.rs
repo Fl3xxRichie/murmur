@@ -104,7 +104,10 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "quit" => app.exit(0),
+            "quit" => {
+                app.exit(0);
+                std::process::exit(0);
+            }
             "open" => show_main(app),
             _ => {}
         })

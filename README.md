@@ -84,6 +84,10 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
    - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
    - **Snippets** — spoken trigger → expansion ("my email" → your address).
+   - **AI cleanup** — optional formatting pass (Settings → Style): any OpenAI-compatible endpoint,
+     e.g. Ollama Cloud `https://ollama.com/v1` with `deepseek-v4.1-flash:1214` and reasoning effort
+     `none` (~1.7 s). Rewrites punctuation/structure: spoken enumerations become numbered lists, topic
+     changes become paragraphs. Off by default; runs after the local models.
    - **Fix a transcript** — click the pencil on any dictation, correct the text and save. With
      "Learn corrections into Dictionary" ticked, each changed span is stored as a replacement rule
      (old → new) plus a bias phrase for the corrected wording — the Wispr Flow edit-and-learn

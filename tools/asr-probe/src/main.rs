@@ -59,6 +59,20 @@ fn main() {
     let dur = pcm.len() as f32 / 16000.0;
     println!("wav: {} Hz {} ch, {:.2}s of audio", spec.sample_rate, channels, dur);
 
+    if std::env::var("LIDPREV").is_ok() {
+        let lidp = std::path::Path::new(vad_path).with_file_name("tinylid.bin");
+        let mut lm = lid::Model::from_file(&lidp).expect("load lid");
+        let vb = std::fs::read(vad_path).expect("read vad");
+        let _ = lm.set_vad(&vb);
+        for secs in [1usize, 2, 3, 5, 10, 20, 40] {
+            let n = (16000 * secs).min(pcm.len());
+            let speech = lm.speech(&pcm[..n]).map(|v| v.len()).unwrap_or(0);
+            let t = Instant::now();
+            let r = lm.detect(&pcm[..n], &["en", "ru", "uk"]);
+            println!("prefix {:>2}s speech_samples={:>6} -> {:?} in {:?}", secs, speech, r, t.elapsed());
+        }
+        return;
+    }
     let t0 = Instant::now();
     let mut models = Models::load_file(asr_path, vad_path).expect("load models");
     println!("models loaded in {:?}; langs: {:?}", t0.elapsed(), models.langs());

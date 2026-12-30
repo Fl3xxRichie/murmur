@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.5 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.6 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -462,6 +462,7 @@ function renderStyle() {
   $("setCleanupKey").value = settings.cleanup_api_key || "";
   $("setCleanupModel").value = settings.cleanup_model || "";
   $("setCleanupPrompt").value = settings.cleanup_prompt || "";
+  $("setCleanupReasoning").value = settings.cleanup_reasoning_effort || "";
 }
 
 document.querySelectorAll(".style-card").forEach((c) => {
@@ -483,6 +484,7 @@ bindCleanupField("setCleanupBase", "cleanup_base_url");
 bindCleanupField("setCleanupKey", "cleanup_api_key");
 bindCleanupField("setCleanupModel", "cleanup_model");
 bindCleanupField("setCleanupPrompt", "cleanup_prompt");
+bindCleanupField("setCleanupReasoning", "cleanup_reasoning_effort");
 $("setCleanupEnabled").addEventListener("change", async () => {
   settings.cleanup_enabled = $("setCleanupEnabled").checked;
   renderStyle();

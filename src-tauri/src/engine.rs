@@ -470,8 +470,19 @@ fn session_run(
                         let chosen = lid_model
                             .as_deref_mut()
                             .and_then(|lm| lm.detect(&buffer, &["en", "ru", "uk"]));
-                        if let Some((l, p)) = chosen {
-                            if p >= 0.5 {
+                        // LID confidence on real mic audio can stay low for a long time (measured: p=0.03 at 3 s,
+                        // 0.19 at 20 s for plain English). Waiting for p>=0.5 meant the streaming session never
+                        // started and the whole recording was pushed at release — a 60 s dictation then took 18 s
+                        // to appear. Accept the top-1 language once 4 s of audio exist (or p is confident earlier).
+                        let long_enough = buffer.len() >= 16000 * 4;
+                        let pick: Option<String> = match chosen {
+                            Some((l, p)) if p >= 0.5 => Some(l),
+                            Some((l, _)) if long_enough => Some(l),
+                            None if long_enough => Some("en".to_string()),
+                            _ => None,
+                        };
+                        {
+                            if let Some(l) = pick {
                                 let lc = if l == "ru" || l == "uk" { l } else { "en".to_string() };
                                 match make_session(models, &lc, &settings, &dict, &title, &app_name) {
                                     Ok(mut sess) => {
@@ -1123,8 +1134,12 @@ fn llm_cleanup(text: &str, s: &Settings) -> Option<String> {
             {"role": "user", "content": text}
         ]
     });
+    let mut body = body;
+    if !s.cleanup_reasoning_effort.trim().is_empty() {
+        body["reasoning_effort"] = json!(s.cleanup_reasoning_effort.trim());
+    }
     let mut req = ureq::post(&url)
-        .timeout(Duration::from_secs(14))
+        .timeout(Duration::from_secs(20))
         .set("Content-Type", "application/json");
     if !s.cleanup_api_key.trim().is_empty() {
         req = req.set("Authorization", &format!("Bearer {}", s.cleanup_api_key.trim()));

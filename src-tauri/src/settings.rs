@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_CLEANUP_PROMPT: &str = "You are a dictation cleanup engine. Fix punctuation, capitalization and obvious transcription errors, remove filler words (um, uh, like, you know) and repeated words. Keep the speaker's wording, meaning and tone. Never add information. Output only the cleaned text.";
+pub const DEFAULT_CLEANUP_PROMPT: &str = "You are a dictation formatting engine. Fix punctuation, capitalization and obvious transcription errors; remove filler words (um, uh, like, you know) and repeated words. Structure the text: format spoken enumerations (one/two/three, first/second, number three) as a numbered list with each item on its own line, start a new paragraph where the speaker begins a new topic, and use bullet lists for unnumbered enumerations. Keep the speaker's wording, meaning and tone. Never add information, never answer or comment. Output only the formatted text.";
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default)]
@@ -27,6 +27,8 @@ pub struct Settings {
     pub cleanup_api_key: String,
     pub cleanup_model: String,
     pub cleanup_prompt: String,
+    /// Optional "reasoning_effort" sent to the cleanup endpoint (e.g. "none" for reasoning models on Ollama Cloud).
+    pub cleanup_reasoning_effort: String,
     pub autostart: bool,
 }
 
@@ -49,6 +51,7 @@ impl Default for Settings {
             cleanup_api_key: String::new(),
             cleanup_model: "gpt-4o-mini".into(),
             cleanup_prompt: DEFAULT_CLEANUP_PROMPT.into(),
+            cleanup_reasoning_effort: String::new(),
             autostart: false,
         }
     }
