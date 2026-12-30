@@ -101,8 +101,10 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 
 .search { position: relative; width: 280px; max-width: 100%; flex: none; }
 .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
-.search input { width: 100%; height: 38px; padding: 8px 12px 8px 36px; border: 2px solid var(--border); background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; }
-.search input:focus { outline: 2px solid var(--border); outline-offset: 1px; }
+/* input[type="text"] keeps higher specificity than the later global rule below, so the icon
+   gutter (padding-left: 36px) is not overridden. */
+.search input[type="text"] { width: 100%; height: 38px; padding: 8px 12px 8px 36px; border: 2px solid var(--border); background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; }
+.search input[type="text"]:focus { outline: 2px solid var(--border); outline-offset: 1px; }
 
 /* stats — template .stats-grid / .stat-card */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
