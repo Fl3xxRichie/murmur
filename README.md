@@ -195,5 +195,6 @@ the microphone, `dev_overlay_hide()`.
 - [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush — Apache-2.0; models trained on YODAS v3
   (CC BY 3.0), Silero VAD (MIT).
 - Tauri v2, cpal, rusqlite, arboard, hound, ureq, windows-rs.
+- UI fonts: Space Grotesk and JetBrains Mono (SIL Open Font License 1.1), bundled under `ui/fonts/`.
 
 License: MIT (see LICENSE). Vendored tinyasr keeps its own Apache-2.0 LICENSE.

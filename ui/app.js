@@ -150,13 +150,13 @@ function renderStats() {
   ];
   for (const c of cards) {
     const card = el("div", "stat");
+    card.appendChild(el("div", "stat-label", c.label));
     const v = el("div", "stat-value", c.value);
     if (c.unit) {
       const u = el("span", "unit", c.unit);
       v.appendChild(u);
     }
     card.appendChild(v);
-    card.appendChild(el("div", "stat-label", c.label));
     card.appendChild(el("div", "stat-hint", c.hint));
     row.appendChild(card);
   }

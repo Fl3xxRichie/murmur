@@ -39,9 +39,6 @@ function drawWave(t) {
   const gap = 4.4 * sc, bw = 4.6 * sc;
   const total = bars.length * bw + (bars.length - 1) * gap;
   const x0 = (w - total) / 2;
-  const grad = ctx.createLinearGradient(0, 2, 0, h - 2);
-  grad.addColorStop(0, "#a99cff");
-  grad.addColorStop(1, "#38e8c8");
   for (let i = 0; i < bars.length; i++) {
     const wobble = 0.9 + 0.1 * Math.sin(t / 180 + i * 1.7);
     const desired = Math.max(0.1, targetLevel * BAR_PATTERN[i] * wobble);
@@ -49,7 +46,7 @@ function drawWave(t) {
     const bh = Math.max(3, bars[i] * (h - 6));
     const x = x0 + i * (bw + gap);
     const y = (h - bh) / 2;
-    ctx.fillStyle = grad;
+    ctx.fillStyle = "#1A1A1A";
     ctx.beginPath();
     ctx.roundRect(x, y, bw, bh, bw / 2);
     ctx.fill();
@@ -143,6 +140,7 @@ function onState(p) {
       break;
     case "error":
       state = "error";
+      pill.classList.remove("done");
       pill.classList.add("error");
       sdot.className = "sdot err";
       statusEl.textContent = "Error";

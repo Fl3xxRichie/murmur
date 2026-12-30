@@ -3,54 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>Murmur</title>
+  <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="app">
-  <aside class="sidebar">
+  <aside class="sidebar" aria-label="Sidebar">
     <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#mg)"/>
-        <rect x="1" y="1" width="30" height="30" rx="9" stroke="rgba(255,255,255,.14)"/>
-        <g fill="#0b0c12">
-          <rect x="7" y="13" width="2.6" height="6" rx="1.3"/>
-          <rect x="11" y="10" width="2.6" height="12" rx="1.3"/>
-          <rect x="15" y="7.5" width="2.6" height="17" rx="1.3"/>
-          <rect x="19" y="10" width="2.6" height="12" rx="1.3"/>
-          <rect x="23" y="13" width="2.6" height="6" rx="1.3"/>
-        </g>
-        <defs>
-          <linearGradient id="mg" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#b1a5ff"/><stop offset="1" stop-color="#38e8c8"/>
-          </linearGradient>
-        </defs>
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" fill="#FAF8F5"/>
+        <rect x="9" y="15" width="3.2" height="10" fill="#1A1A1A"/>
+        <rect x="14.2" y="11" width="3.2" height="18" fill="#1A1A1A"/>
+        <rect x="19.4" y="8" width="3.2" height="24" fill="#1A1A1A"/>
+        <rect x="24.6" y="11" width="3.2" height="18" fill="#1A1A1A"/>
+        <rect x="29.8" y="15" width="3.2" height="10" fill="#1A1A1A"/>
       </svg>
-      <span class="brand-name">Murmur</span>
-      <span class="brand-tag">local</span>
+      <span class="brand-text">
+        <span class="brand-name">Murmur<span class="brand-tag">Local</span></span>
+        <span class="brand-sub">v0.1.9 / Offline voice</span>
+      </span>
     </div>
 
-    <nav class="nav" id="nav">
-      <button class="nav-item active" data-page="home">
-        <svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg>
-        Dictations
-      </button>
-      <button class="nav-item" data-page="dictionary">
-        <svg viewBox="0 0 24 24"><path d="M5 4.5h9a3 3 0 0 1 3 3V19a2.5 2.5 0 0 0-2.5-2.5H5V4.5z"/><path d="M17 7.5h2v9.8"/><path d="M9 8h4.5M9 11.5h4.5"/></svg>
-        Dictionary
-      </button>
-      <button class="nav-item" data-page="snippets">
-        <svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h5.5L10 21l8-10.5h-5.5L13 3z"/></svg>
-        Snippets
-      </button>
-      <button class="nav-item" data-page="style">
-        <svg viewBox="0 0 24 24"><path d="M5 18.5 10 5.5l5 13M6.8 14.5h6.4"/><path d="M17.5 17.5h.01M20 14h.01"/></svg>
-        Style
-      </button>
-      <button class="nav-item" data-page="settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.8"/><path d="M19.2 13.4a7.4 7.4 0 0 0 0-2.8l1.5-1.1-1.7-2.9-1.8.7a7.2 7.2 0 0 0-2.4-1.4L14.4 4h-3.3l-.4 1.9a7.2 7.2 0 0 0-2.4 1.4l-1.8-.7-1.7 2.9 1.5 1.1a7.4 7.4 0 0 0 0 2.8l-1.5 1.1 1.7 2.9 1.8-.7c.7.6 1.5 1.1 2.4 1.4l.4 1.9h3.3l.4-1.9a7.2 7.2 0 0 0 2.4-1.4l1.8.7 1.7-2.9-1.5-1.1z"/></svg>
-        Settings
-      </button>
+    <nav class="nav" id="nav" aria-label="Main navigation">
+      <div class="nav-group">
+        <p class="nav-label">Workspace</p>
+        <button class="nav-item active" data-page="home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg>
+          Dictations
+        </button>
+        <button class="nav-item" data-page="dictionary">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h9a3 3 0 0 1 3 3V19a2.5 2.5 0 0 0-2.5-2.5H5V4.5z"/><path d="M17 7.5h2v9.8"/><path d="M9 8h4.5M9 11.5h4.5"/></svg>
+          Dictionary
+        </button>
+        <button class="nav-item" data-page="snippets">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h5.5L10 21l8-10.5h-5.5L13 3z"/></svg>
+          Snippets
+        </button>
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">Voice</p>
+        <button class="nav-item" data-page="style">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18.5 10 5.5l5 13M6.8 14.5h6.4"/><path d="M17.5 17.5h.01M20 14h.01"/></svg>
+          Style
+        </button>
+        <button class="nav-item" data-page="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.8"/><path d="M19.2 13.4a7.4 7.4 0 0 0 0-2.8l1.5-1.1-1.7-2.9-1.8.7a7.2 7.2 0 0 0-2.4-1.4L14.4 4h-3.3l-.4 1.9a7.2 7.2 0 0 0-2.4 1.4l-1.8-.7-1.7 2.9 1.5 1.1a7.4 7.4 0 0 0 0 2.8l-1.5 1.1 1.7 2.9 1.8-.7c.7.6 1.5 1.1 2.4 1.4l.4 1.9h3.3l.4-1.9a7.2 7.2 0 0 0 2.4-1.4l1.8.7 1.7-2.9-1.5-1.1z"/></svg>
+          Settings
+        </button>
+      </div>
     </nav>
 
     <div class="side-bottom">
@@ -71,12 +73,21 @@
           <p class="sub">Everything you've spoken. Transcribed on this device, never uploaded.</p>
         </div>
         <div class="search">
-          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-          <input id="searchInput" type="text" placeholder="Search transcripts…" autocomplete="off" spellcheck="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input id="searchInput" type="text" placeholder="Search transcripts…" autocomplete="off" spellcheck="false" aria-label="Search transcripts">
         </div>
       </header>
       <div class="stats" id="statsRow"></div>
-      <div class="feed" id="feed"></div>
+      <section class="panel feed-panel">
+        <div class="section-head flush">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg></span>
+          <span class="section-heading">
+            <span class="section-title">Dictation history</span>
+            <span class="section-sub">Newest first · stored locally</span>
+          </span>
+        </div>
+        <div class="feed" id="feed"></div>
+      </section>
     </section>
 
     <!-- Dictionary -->
@@ -88,8 +99,8 @@
         </div>
       </header>
       <form class="add-row" id="dictForm" autocomplete="off">
-        <input id="dictPhrase" type="text" placeholder="Phrase — e.g. Acme" spellcheck="false">
-        <input id="dictReplacement" type="text" placeholder="Replacement (optional) — e.g. panel.example.com" spellcheck="false">
+        <label class="field"><span>Phrase</span><input id="dictPhrase" type="text" placeholder="Acme" spellcheck="false"></label>
+        <label class="field"><span>Replacement (optional)</span><input id="dictReplacement" type="text" placeholder="panel.example.com" spellcheck="false"></label>
         <button class="btn primary" type="submit">Add word</button>
       </form>
       <div class="list" id="dictList"></div>
@@ -104,8 +115,8 @@
         </div>
       </header>
       <form class="add-row" id="snipForm" autocomplete="off">
-        <input id="snipTrigger" type="text" placeholder="Trigger — e.g. my email" spellcheck="false">
-        <input id="snipExpansion" type="text" placeholder="Expansion — e.g. name@example.com" spellcheck="false">
+        <label class="field"><span>Trigger</span><input id="snipTrigger" type="text" placeholder="my email" spellcheck="false"></label>
+        <label class="field"><span>Expansion</span><input id="snipExpansion" type="text" placeholder="name@example.com" spellcheck="false"></label>
         <button class="btn primary" type="submit">Add snippet</button>
       </form>
       <div class="list" id="snipList"></div>
@@ -121,12 +132,19 @@
       </header>
 
       <div class="panel sg-panel">
-        <div class="sg-tabs" id="sgTabs">
-          <button class="sg-tab active" data-group="global">Everything else</button>
-          <button class="sg-tab" data-group="personal">Personal messages</button>
-          <button class="sg-tab" data-group="work">Work messages</button>
-          <button class="sg-tab" data-group="email">Email</button>
-          <button class="sg-tab" data-group="other">Other</button>
+        <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+          <span class="section-heading">
+            <span class="section-title">Per-app styles</span>
+            <span class="section-sub">Choose a group, add apps, then pick its style below.</span>
+          </span>
+        </div>
+        <div class="sg-tabs" id="sgTabs" role="tablist" aria-label="Style groups">
+          <button class="sg-tab active" data-group="global" role="tab">Everything else</button>
+          <button class="sg-tab" data-group="personal" role="tab">Personal messages</button>
+          <button class="sg-tab" data-group="work" role="tab">Work messages</button>
+          <button class="sg-tab" data-group="email" role="tab">Email</button>
+          <button class="sg-tab" data-group="other" role="tab">Other</button>
         </div>
         <div class="sg-desc" id="sgDesc">Applies to every app that has no group of its own.</div>
         <div class="sg-apps" id="sgApps"></div>
@@ -178,9 +196,13 @@
       </header>
 
       <div class="panel">
+        <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="2"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></span>
+          <span class="section-heading"><span class="section-title">Capture</span><span class="section-sub">Input, language and how the transcript is inserted.</span></span>
+        </div>
         <div class="setting-row">
           <div><div class="setting-title">Push-to-talk hotkey</div><div class="setting-sub">Hold the two keys together, speak, release. Esc cancels. Default is Ctrl + Shift so it does not collide with Wispr Flow.</div></div>
-          <select id="setHotkey" class="select">
+          <select id="setHotkey" class="select" aria-label="Push-to-talk hotkey">
             <option value="ctrl+win">Ctrl + Win</option>
             <option value="ctrl+shift">Ctrl + Shift</option>
             <option value="ctrl+alt">Ctrl + Alt</option>
@@ -189,7 +211,7 @@
         </div>
         <div class="setting-row">
           <div><div class="setting-title">Language</div><div class="setting-sub">Auto uses tinylid to pick between English, Russian and Ukrainian from your first second of speech.</div></div>
-          <select id="setLanguage" class="select">
+          <select id="setLanguage" class="select" aria-label="Language">
             <option value="auto">Auto-detect</option>
             <option value="en">English</option>
             <option value="ru">Русский</option>
@@ -206,6 +228,10 @@
       </div>
 
       <div class="panel">
+        <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="12" rx="1.5"/><path d="M8 20h8M12 16.5V20"/></svg></span>
+          <span class="section-heading"><span class="section-title">Output &amp; behaviour</span><span class="section-sub">Overlay, clipboard, audio and startup.</span></span>
+        </div>
         <div class="setting-row">
           <div><div class="setting-title">Overlay size</div><div class="setting-sub">How large the floating dictation pill is while you speak. Click the ✕ on the pill (or press Esc) to dismiss it.</div></div>
           <div class="segmented" id="setOverlaySize">
@@ -248,6 +274,10 @@
       </div>
 
       <div class="panel">
+        <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 4l8.5 3.5L12 11z"/><path d="M3.5 7.5v9L12 20l8.5-3.5v-9M12 11v9"/></svg></span>
+          <span class="section-heading"><span class="section-title">Storage</span><span class="section-sub">Local files for history, settings and recordings.</span></span>
+        </div>
         <div class="setting-row">
           <div><div class="setting-title">Data folder</div><div class="setting-sub" id="dataDirSub">History, settings and recorded audio live here.</div></div>
           <div class="row-actions">
