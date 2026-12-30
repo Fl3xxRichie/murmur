@@ -48,7 +48,7 @@ python scripts/fetch_models.py      # ~40 MB: en-ru-uk.tzf, silero_vad.onnx, tin
 npm run build                       # npx tauri build -> NSIS installer
 ```
 
-Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.9_x64-setup.exe`.
+Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.10_x64-setup.exe`.
 For iteration: `npm run dev` (debug build; the model runs unoptimised, use release for real use).
 
 `fetch_models.py` verifies the SHA-256 of the four default model files (and refuses to keep a
