@@ -141,6 +141,17 @@
       <div class="panel">
         <div class="panel-head">
           <div>
+            <div class="panel-title">Per-app styles</div>
+            <div class="panel-sub">Use a different style when a specific program (or window title) is focused. Matches the program name or window title, case-insensitive; first match wins; everything else uses the style above.</div>
+          </div>
+          <button class="btn" id="btnAddAppStyle">Add app</button>
+        </div>
+        <div class="app-style-list" id="appStyleList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
             <div class="panel-title">AI cleanup <span class="beta">optional</span></div>
             <div class="panel-sub">Runs one extra pass through any OpenAI-compatible chat endpoint after transcription. Off by default; Murmur works fully offline without it.</div>
           </div>
@@ -222,6 +233,10 @@
           <label class="switch"><input type="checkbox" id="setVoiceCommands"><span class="track"></span></label>
         </div>
         <div class="setting-row">
+          <div><div class="setting-title">Auto-learn dictionary</div><div class="setting-sub">When AI cleanup corrects a misheard word and the same correction happens twice, Murmur adds it to your Dictionary as a replacement rule and biases the corrected word.</div></div>
+          <label class="switch"><input type="checkbox" id="setAutoLearn"><span class="track"></span></label>
+        </div>
+        <div class="setting-row">
           <div><div class="setting-title">Low CPU mode</div><div class="setting-sub">Fewer full-context re-decodes while you speak. Saves battery on older laptops.</div></div>
           <label class="switch"><input type="checkbox" id="setLowCpu"><span class="track"></span></label>
         </div>
@@ -241,7 +256,7 @@
         </div>
       </div>
 
-      <div class="about" id="aboutLine">Murmur 0.1.7 · tinyasr (Apache-2.0) · offline</div>
+      <div class="about" id="aboutLine">Murmur 0.1.8 · tinyasr (Apache-2.0) · offline</div>
     </section>
 
   </main>

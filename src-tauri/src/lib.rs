@@ -214,7 +214,7 @@ fn norm_token(t: &str) -> String {
 
 /// Word-level LCS diff between the inserted transcript and the user's corrected version.
 /// Returns replacement pairs for each changed span: (what was inserted, what it should be).
-fn derive_corrections(before: &str, after: &str) -> Vec<(String, String)> {
+pub(crate) fn derive_corrections(before: &str, after: &str) -> Vec<(String, String)> {
     let a: Vec<&str> = before.split_whitespace().collect();
     let b: Vec<&str> = after.split_whitespace().collect();
     let na: Vec<String> = a.iter().map(|t| norm_token(t)).collect();

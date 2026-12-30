@@ -84,6 +84,12 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
    - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
    - **Snippets** — spoken trigger → expansion ("my email" → your address).
+   - **Per-app styles** — Style page → Per-app styles: match a program or window title (e.g. Telegram →
+     Very casual, Gmail → Casual) and Murmur uses that style only when that window has focus; everything
+     else keeps the main style.
+   - **Auto-learn** — when AI cleanup turns a repeated mishearing into the right word (twice), the pair is
+     promoted into the Dictionary automatically as a replacement rule + bias phrase (raw vs cleaned word diff,
+     same-length substitutions only; toggle in Settings, on by default).
    - **AI cleanup** — optional formatting pass (Settings → Style): any OpenAI-compatible endpoint,
      e.g. Ollama Cloud `https://ollama.com/v1` with `deepseek-v4.1-flash:1214` and reasoning effort
      `none` (~1.7 s). Rewrites punctuation/structure: spoken enumerations become numbered lists, topic

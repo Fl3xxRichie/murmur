@@ -93,6 +93,16 @@ impl Store {
                 enabled INTEGER DEFAULT 1,
                 created INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS learn_candidates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                old TEXT NOT NULL,
+                new TEXT NOT NULL,
+                old_l TEXT NOT NULL,
+                new_l TEXT NOT NULL,
+                count INTEGER DEFAULT 0,
+                created INTEGER NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_learn_pair ON learn_candidates(old_l, new_l);
             "#,
         )
         .map_err(|e| e.to_string())?;
@@ -284,6 +294,64 @@ impl Store {
         )
         .map_err(|e| e.to_string())?;
         Ok(true)
+    }
+
+    /// Auto-learn: count misheard -> corrected pairs; when a pair is seen twice, turn it into a
+    /// dictionary replacement rule (old -> new) plus a bias phrase for the corrected wording.
+    /// Returns the pairs promoted in this call.
+    pub fn auto_learn(&self, pairs: &[(String, String)]) -> Vec<String> {
+        let c = self.db.lock();
+        let mut added: Vec<String> = Vec::new();
+        for (old, new) in pairs {
+            // Already covered by a dictionary phrase? Nothing to learn.
+            let exists: i64 = c
+                .query_row("SELECT COUNT(*) FROM dictionary WHERE lower(phrase) = lower(?1)", [old], |r| r.get(0))
+                .unwrap_or(0);
+            if exists > 0 {
+                continue;
+            }
+            let count: i64 = c
+                .query_row(
+                    "SELECT count FROM learn_candidates WHERE old_l = lower(?1) AND new_l = lower(?2)",
+                    params![old, new],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            if count + 1 >= 2 {
+                if c.execute(
+                    "INSERT INTO dictionary (phrase, replacement, enabled, created) VALUES (?1,?2,1,?3)",
+                    params![old, new, now_ms()],
+                )
+                .is_ok()
+                {
+                    let bias_exists: i64 = c
+                        .query_row("SELECT COUNT(*) FROM dictionary WHERE lower(phrase) = lower(?1)", [new], |r| r.get(0))
+                        .unwrap_or(0);
+                    if bias_exists == 0 && new.split_whitespace().count() <= 2 {
+                        let _ = c.execute(
+                            "INSERT INTO dictionary (phrase, replacement, enabled, created) VALUES (?1,'',1,?2)",
+                            params![new, now_ms() + 1],
+                        );
+                    }
+                    added.push(format!("{old} -> {new}"));
+                }
+                let _ = c.execute(
+                    "DELETE FROM learn_candidates WHERE old_l = lower(?1) AND new_l = lower(?2)",
+                    params![old, new],
+                );
+            } else if count == 0 {
+                let _ = c.execute(
+                    "INSERT INTO learn_candidates (old, new, old_l, new_l, count, created) VALUES (?1,?2,lower(?1),lower(?2),1,?3)",
+                    params![old, new, now_ms()],
+                );
+            } else {
+                let _ = c.execute(
+                    "UPDATE learn_candidates SET count = count + 1 WHERE old_l = lower(?1) AND new_l = lower(?2)",
+                    params![old, new],
+                );
+            }
+        }
+        added
     }
 
     pub fn add_dictionary(&self, phrase: &str, replacement: &str) -> Result<(), String> {

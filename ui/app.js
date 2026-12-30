@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.7 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.8 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -502,6 +502,7 @@ function renderSettings() {
   $("setLowCpu").checked = !!settings.low_cpu;
   $("setVoiceCommands").checked = !!settings.voice_commands;
   $("setAutostart").checked = !!settings.autostart;
+  $("setAutoLearn").checked = settings.auto_learn !== false;
   document.querySelectorAll("#setInsert button").forEach((b) => {
     b.classList.toggle("active", b.dataset.value === settings.insert_method);
   });
@@ -511,7 +512,62 @@ function renderSettings() {
   if (engine && engine.model_dir) {
     $("dataDirSub").textContent = `History, settings and recorded audio live in the app data folder. Models: ${engine.model_dir}`;
   }
+  renderAppStyles();
 }
+
+// --------------------------- per-app styles ---------------------------
+function renderAppStyles() {
+  const list = $("appStyleList");
+  if (!list) return;
+  list.innerHTML = "";
+  const rules = settings.app_styles || [];
+  if (!rules.length) {
+    list.appendChild(el("div", "empty-hint", "No per-app styles yet — everything uses the style above."));
+  }
+  rules.forEach((rule, idx) => {
+    const row = el("div", "app-style-row");
+    const inp = el("input", "app-style-app");
+    inp.type = "text";
+    inp.spellcheck = false;
+    inp.placeholder = "App or window title, e.g. Telegram, Gmail, Slack";
+    inp.value = rule.app || "";
+    inp.addEventListener("change", async () => {
+      settings.app_styles[idx].app = inp.value.trim();
+      await persist();
+    });
+    const sel = el("select", "select app-style-select");
+    for (const [v, label] of [["formal", "Formal"], ["casual", "Casual"], ["very_casual", "Very casual"]]) {
+      const o = el("option");
+      o.value = v;
+      o.textContent = label;
+      sel.appendChild(o);
+    }
+    sel.value = rule.style || "formal";
+    sel.addEventListener("change", async () => {
+      settings.app_styles[idx].style = sel.value;
+      await persist();
+    });
+    const del = el("button", "icon-btn danger");
+    del.title = "Remove rule";
+    del.innerHTML = ICONS.trash;
+    del.addEventListener("click", async () => {
+      settings.app_styles.splice(idx, 1);
+      renderAppStyles();
+      await persist();
+    });
+    row.appendChild(inp);
+    row.appendChild(sel);
+    row.appendChild(del);
+    list.appendChild(row);
+  });
+}
+
+$("btnAddAppStyle").addEventListener("click", async () => {
+  settings.app_styles = settings.app_styles || [];
+  settings.app_styles.push({ app: "", style: "formal" });
+  renderAppStyles();
+  await persist();
+});
 
 $("setHotkey").addEventListener("change", async () => {
   settings.hotkey = $("setHotkey").value;
@@ -551,6 +607,7 @@ bindToggle("setSounds", "sounds");
 bindToggle("setLowCpu", "low_cpu");
 bindToggle("setVoiceCommands", "voice_commands");
 bindToggle("setAutostart", "autostart");
+bindToggle("setAutoLearn", "auto_learn");
 
 $("btnOpenData").addEventListener("click", () => call("open_data_dir"));
 $("btnClearHistory").addEventListener("click", async () => {

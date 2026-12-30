@@ -4,6 +4,21 @@ pub const DEFAULT_CLEANUP_PROMPT: &str = "You are a dictation formatting engine.
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default)]
+pub struct AppStyle {
+    /// Substring matched against the focused program name or window title (case-insensitive).
+    pub app: String,
+    /// "formal" | "casual" | "very_casual"
+    pub style: String,
+}
+
+impl Default for AppStyle {
+    fn default() -> Self {
+        AppStyle { app: String::new(), style: "formal".into() }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
 pub struct Settings {
     /// "ctrl+win" | "ctrl+shift" | "ctrl+alt" | "alt+shift"
     pub hotkey: String,
@@ -30,6 +45,10 @@ pub struct Settings {
     /// Optional "reasoning_effort" sent to the cleanup endpoint (e.g. "none" for reasoning models on Ollama Cloud).
     pub cleanup_reasoning_effort: String,
     pub autostart: bool,
+    /// Learn repeated misheard -> corrected pairs (raw vs cleaned text) into the dictionary.
+    pub auto_learn: bool,
+    /// Per-app style overrides, first match wins; falls back to `style`.
+    pub app_styles: Vec<AppStyle>,
 }
 
 impl Default for Settings {
@@ -53,6 +72,8 @@ impl Default for Settings {
             cleanup_prompt: DEFAULT_CLEANUP_PROMPT.into(),
             cleanup_reasoning_effort: String::new(),
             autostart: false,
+            auto_learn: true,
+            app_styles: Vec::new(),
         }
     }
 }
@@ -68,6 +89,23 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) -> Result<(), String> {
         let s = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         std::fs::write(path, s).map_err(|e| e.to_string())
+    }
+
+    /// Style to use for a focused app: first matching rule wins, else the global style.
+    pub fn style_for(&self, app_name: &str, title: &str) -> String {
+        let a = app_name.to_lowercase();
+        let t = title.to_lowercase();
+        for r in &self.app_styles {
+            let pat = r.app.trim().to_lowercase();
+            if pat.is_empty() {
+                continue;
+            }
+            if a.contains(&pat) || t.contains(&pat) {
+                let st = r.style.trim();
+                return if st == "casual" || st == "very_casual" || st == "formal" { st.to_string() } else { self.style.clone() };
+            }
+        }
+        self.style.clone()
     }
 
     /// Human label for the hotkey, e.g. ["Ctrl", "Win"].

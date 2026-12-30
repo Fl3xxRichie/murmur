@@ -384,6 +384,7 @@ fn session_run(
     let dict = state.store.list_dictionary();
     let snippets = state.store.list_snippets();
     let (app_name, title) = insert::foreground_info();
+    let style = settings.style_for(&app_name, &title);
 
     let prev_hwnd = insert::foreground_hwnd();
     position_overlay(app);
@@ -582,7 +583,7 @@ fn session_run(
         return SessionEnd::Empty;
     }
 
-    let final_text = post_process(&raw, &settings, &dict, &snippets);
+    let final_text = post_process(&raw, &settings, &dict, &snippets, &style);
     let _ = app.emit("overlay-state", json!({"state": "inserting", "text": final_text, "size": overlay_size}));
 
     let mut insert_err: Option<String> = None;
@@ -609,6 +610,16 @@ fn session_run(
             audio_file = Some(name);
         }
     }
+    // Auto-learn: repeated misheard -> corrected pairs (e.g. raw "futures" -> cleaned "features").
+    if settings.auto_learn {
+        let pairs = learn_pairs(&raw, &final_text);
+        if !pairs.is_empty() {
+            let added = state.store.auto_learn(&pairs);
+            for a in &added {
+                crate::log_line(&format!("autolearn: dictionary += {a}"));
+            }
+        }
+    }
     let words = final_text.split_whitespace().count() as i64;
     let _ = state.store.add_history(
         ts,
@@ -617,7 +628,7 @@ fn session_run(
         &raw,
         &final_text,
         &lang,
-        &settings.style,
+        &style,
         ms,
         duration_ms,
         words,
@@ -757,7 +768,7 @@ fn save_wav(path: &Path, samples: &[f32]) -> Result<(), String> {
 // post-processing
 // ---------------------------------------------------------------------------
 
-fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[SnippetEntry]) -> String {
+fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[SnippetEntry], style: &str) -> String {
     let mut t = if settings.voice_commands {
         apply_voice_formatting(raw.trim())
     } else {
@@ -772,9 +783,9 @@ fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[
     for d in dict.iter().filter(|d| d.enabled && !d.phrase.trim().is_empty() && !d.replacement.trim().is_empty()) {
         t = replace_phrase_ci(&t, d.phrase.trim(), d.replacement.trim());
     }
-    t = apply_style(&t, &settings.style);
+    t = apply_style(&t, style);
     if settings.cleanup_enabled {
-        if let Some(c) = llm_cleanup(&t, settings) {
+        if let Some(c) = llm_cleanup(&t, settings, style) {
             t = c;
         }
     }
@@ -856,7 +867,7 @@ fn apply_list_formatting(text: &str) -> String {
     let mut markers: Vec<Marker> = Vec::new();
     let mut ti = 0usize;
     while ti < toks.len() {
-        let (ws, we, ref w) = toks[ti];
+        let (ws, _we, ref w) = toks[ti];
         if !boundary_before(text, ws) {
             ti += 1;
             continue;
@@ -1118,14 +1129,44 @@ fn style_instruction(style: &str) -> &'static str {
     }
 }
 
-fn llm_cleanup(text: &str, s: &Settings) -> Option<String> {
+/// Candidate misheard -> corrected pairs for auto-learning: same-length word substitutions only
+/// (1-3 words per side, no digits), which covers the typical ASR mistake without learning filler
+/// removals or rewordings.
+fn learn_pairs(raw: &str, final_text: &str) -> Vec<(String, String)> {
+    let strip = |t: &str| t.trim().trim_matches(|c: char| !c.is_alphanumeric()).trim().to_string();
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (old, new) in crate::derive_corrections(raw, final_text) {
+        let (o, n) = (strip(&old), strip(&new));
+        if n.is_empty() || o.chars().count() < 3 {
+            continue;
+        }
+        let ow: Vec<&str> = o.split_whitespace().collect();
+        let nw: Vec<&str> = n.split_whitespace().collect();
+        if ow.len() != nw.len() || ow.len() > 3 {
+            continue;
+        }
+        if o.to_lowercase() == n.to_lowercase() {
+            continue;
+        }
+        if o.chars().any(|c| c.is_ascii_digit()) || n.chars().any(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let pair = (o, n);
+        if !out.contains(&pair) {
+            out.push(pair);
+        }
+    }
+    out
+}
+
+fn llm_cleanup(text: &str, s: &Settings, style: &str) -> Option<String> {
     let base = s.cleanup_base_url.trim().trim_end_matches('/');
     let model = s.cleanup_model.trim();
     if base.is_empty() || model.is_empty() || text.trim().is_empty() {
         return None;
     }
     let url = format!("{base}/chat/completions");
-    let prompt = format!("{} {}", s.cleanup_prompt.trim(), style_instruction(&s.style));
+    let prompt = format!("{} {}", s.cleanup_prompt.trim(), style_instruction(style));
     let body = json!({
         "model": model,
         "temperature": 0.15,
@@ -1191,5 +1232,47 @@ mod tests {
         assert!(out.starts_with("Test right now, so you said fixed and running.\n1. Your insert method is back on paste."), "{out}");
         assert!(out.contains("\n2. Settings Description. Updated to say so."), "{out}");
         assert!(out.contains("\n3. Mum 0.1.4 installed."), "{out}");
+    }
+}
+
+#[cfg(test)]
+mod learn_tests {
+    use super::*;
+    use crate::settings::AppStyle;
+
+    #[test]
+    fn learn_pairs_filters() {
+        // typical corrections
+        assert_eq!(
+            learn_pairs("I studied composer science", "I studied computer science"),
+            vec![("composer".to_string(), "computer".to_string())]
+        );
+        // filler removal / reordering is not a learnable pair
+        assert!(learn_pairs("so I tested it some of it right", "I tested some of it, right").is_empty());
+        // a word substitution is still learned even when digits sit elsewhere in the sentence
+        assert_eq!(
+            learn_pairs("1, number 1. Your division", "1. Your dictation"),
+            vec![("division".to_string(), "dictation".to_string())]
+        );
+        // hunks that include a changed number are ignored
+        assert!(learn_pairs("is red oil 7,000 Nera", "is red oil 7,500 Naira").is_empty());
+        // same-length swap of a known misheard word
+        assert_eq!(
+            learn_pairs("other futures we can add", "other features we can add"),
+            vec![("futures".to_string(), "features".to_string())]
+        );
+    }
+
+    #[test]
+    fn style_for_matches_app_and_title() {
+        let mut st = Settings::default();
+        st.style = "formal".into();
+        st.app_styles = vec![
+            AppStyle { app: "telegram".into(), style: "very_casual".into() },
+            AppStyle { app: "gmail".into(), style: "casual".into() },
+        ];
+        assert_eq!(st.style_for("Telegram", "Telegram"), "very_casual");
+        assert_eq!(st.style_for("chrome", "Inbox - Gmail"), "casual");
+        assert_eq!(st.style_for("notepad", "notes.txt"), "formal");
     }
 }

@@ -446,6 +446,16 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus, .select:
 
 .about { margin-top: 18px; text-align: center; font-size: 11.5px; color: var(--faint); letter-spacing: 0.02em; }
 
+.app-style-list { display: flex; flex-direction: column; gap: 8px; }
+.app-style-row { display: flex; align-items: center; gap: 8px; }
+.app-style-app {
+  flex: 1; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--elev-1, rgba(255, 255, 255, 0.04)); color: var(--text); font: inherit; font-size: 13px; outline: none;
+}
+.app-style-app:focus { border-color: rgba(143, 127, 255, 0.55); }
+.app-style-select { width: 150px; }
+.empty-hint { font-size: 12.5px; color: var(--muted); padding: 4px 0; }
+
 .edited-tag {
   font-size: 10px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--accent-2); border: 1px solid rgba(56, 232, 200, 0.28); background: rgba(56, 232, 200, 0.07);
