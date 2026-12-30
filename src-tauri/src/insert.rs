@@ -80,6 +80,20 @@ fn set_clipboard(text: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Decide whether the clipboard still holds exactly the transcript we inserted, so restoring the
+/// previous text cannot clobber something the user copied during the restore delay.
+fn should_restore(current: Option<&str>, inserted: &str, previous: &str) -> bool {
+    previous != inserted && current == Some(inserted)
+}
+
+/// True when the clipboard holds no data at all, so overwriting it destroys nothing.
+fn clipboard_is_empty() -> bool {
+    use windows::Win32::System::DataExchange::CountClipboardFormats;
+    // CountClipboardFormats returns 0 for an empty clipboard; a non-zero count without readable
+    // text means the clipboard holds something else (image, files, HTML-only, ...).
+    unsafe { CountClipboardFormats() == 0 }
+}
+
 /// Paste `text` into the focused window through the clipboard (Ctrl+V), restoring the previous
 /// clipboard text afterwards when possible.
 pub fn paste_text(text: &str, restore_clipboard: bool) -> Result<(), String> {
@@ -88,7 +102,17 @@ pub fn paste_text(text: &str, restore_clipboard: bool) -> Result<(), String> {
     }
     wait_modifiers_up(800);
     let prev: Option<String> = if restore_clipboard {
-        Clipboard::new().ok().and_then(|mut cb| cb.get_text().ok())
+        match Clipboard::new().ok().and_then(|mut cb| cb.get_text().ok()) {
+            Some(prev) => Some(prev),
+            // Empty clipboard: nothing to preserve, so paste normally (typing would be slower).
+            None if clipboard_is_empty() => None,
+            None => {
+                // The clipboard holds non-text content (image/files). Overwriting it would destroy
+                // that content, so type the transcript instead and leave the clipboard untouched.
+                crate::log_line("insert: no restorable clipboard text; typing instead of pasting");
+                return type_text(text);
+            }
+        }
     } else {
         None
     };
@@ -99,10 +123,25 @@ pub fn paste_text(text: &str, restore_clipboard: bool) -> Result<(), String> {
     let sent = send_ctrl_v();
     crate::log_line(&format!("insert: sendinput returned {sent}"));
     if let Some(prev) = prev {
-        // Restore the old clipboard text after the target app has read ours (off the hot path).
+        if prev == text {
+            // The clipboard already holds exactly the transcript, so there is nothing to restore.
+            crate::log_line("insert: clipboard restore skipped (already matches)");
+            return Ok(());
+        }
+        // Restore the old clipboard text after the target app has read ours (off the hot path),
+        // but only if the clipboard still holds exactly the transcript we inserted.
+        let inserted = text.to_string();
         std::thread::spawn(move || {
-            sleep(Duration::from_millis(450));
-            let _ = set_clipboard(&prev);
+            sleep(Duration::from_millis(480));
+            let current = Clipboard::new().ok().and_then(|mut cb| cb.get_text().ok());
+            if should_restore(current.as_deref(), &inserted, &prev) {
+                match set_clipboard(&prev) {
+                    Ok(()) => crate::log_line("insert: clipboard restore done"),
+                    Err(e) => crate::log_line(&format!("insert: clipboard restore failed: {e}")),
+                }
+            } else {
+                crate::log_line("insert: clipboard restore skipped (clipboard changed)");
+            }
         });
     }
     Ok(())
@@ -239,5 +278,30 @@ pub fn hide_window(title: &str) {
                 let _ = ShowWindow(h, SW_HIDE);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_restore;
+
+    #[test]
+    fn restores_when_clipboard_still_holds_inserted_text() {
+        assert!(should_restore(Some("transcript"), "transcript", "previous"));
+    }
+
+    #[test]
+    fn skips_restore_when_user_copied_something_else() {
+        assert!(!should_restore(Some("new copy"), "transcript", "previous"));
+    }
+
+    #[test]
+    fn skips_restore_when_clipboard_has_no_text() {
+        assert!(!should_restore(None, "transcript", "previous"));
+    }
+
+    #[test]
+    fn skips_restore_when_previous_text_already_matches_inserted() {
+        assert!(!should_restore(Some("transcript"), "transcript", "transcript"));
     }
 }
