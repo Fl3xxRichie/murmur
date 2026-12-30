@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.2 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.3 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -498,6 +498,7 @@ function renderSettings() {
   $("setSaveAudio").checked = !!settings.save_audio;
   $("setSounds").checked = !!settings.sounds;
   $("setLowCpu").checked = !!settings.low_cpu;
+  $("setVoiceCommands").checked = !!settings.voice_commands;
   $("setAutostart").checked = !!settings.autostart;
   document.querySelectorAll("#setInsert button").forEach((b) => {
     b.classList.toggle("active", b.dataset.value === settings.insert_method);
@@ -546,6 +547,7 @@ bindToggle("setRestore", "restore_clipboard");
 bindToggle("setSaveAudio", "save_audio");
 bindToggle("setSounds", "sounds");
 bindToggle("setLowCpu", "low_cpu");
+bindToggle("setVoiceCommands", "voice_commands");
 bindToggle("setAutostart", "autostart");
 
 $("btnOpenData").addEventListener("click", () => call("open_data_dir"));

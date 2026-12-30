@@ -747,7 +747,11 @@ fn save_wav(path: &Path, samples: &[f32]) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 
 fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[SnippetEntry]) -> String {
-    let mut t = apply_voice_formatting(raw.trim());
+    let mut t = if settings.voice_commands {
+        apply_voice_formatting(raw.trim())
+    } else {
+        raw.trim().to_string()
+    };
     // Snippets: spoken trigger -> expansion (whole-word, case-insensitive).
     for sn in snippets.iter().filter(|s| s.enabled && !s.trigger.trim().is_empty() && !s.expansion.trim().is_empty()) {
         t = replace_phrase_ci(&t, sn.trigger.trim(), sn.expansion.trim());
@@ -801,13 +805,42 @@ pub fn replace_phrase_ci(text: &str, needle: &str, repl: &str) -> String {
     out
 }
 
-/// Spoken formatting commands: "new line" / "next line" -> "\n", "new paragraph" -> "\n\n".
+/// Spoken formatting commands, strict: the phrase must be its own sentence ("... done. New line. Next").
+/// A plain mention inside a sentence ("use the new line now") is never touched. Off by default.
 fn apply_voice_formatting(text: &str) -> String {
     let mut t = text.to_string();
     for (trigger, repl) in [("new paragraph", "\n\n"), ("line break", "\n"), ("new line", "\n"), ("next line", "\n")] {
         t = replace_cmd(&t, trigger, repl);
     }
     t
+}
+
+fn sentence_boundary_before(text: &str, pos: usize) -> bool {
+    let trimmed = text[..pos].trim_end_matches(|c| c == ' ' || c == '\t');
+    match trimmed.chars().next_back() {
+        None => true,
+        Some(c) => matches!(c, '.' | '!' | '?' | '\n'),
+    }
+}
+
+fn sentence_boundary_after(text: &str, end: usize) -> bool {
+    let mut chars = text[end..].chars().peekable();
+    if let Some(&c) = chars.peek() {
+        if matches!(c, '.' | ',' | '!' | '?' | ';' | ':') {
+            chars.next();
+        }
+    }
+    while let Some(&c) = chars.peek() {
+        if c == ' ' || c == '\t' {
+            chars.next();
+        } else {
+            break;
+        }
+    }
+    match chars.next() {
+        None => true,
+        Some(c) => c == '\n' || c.is_uppercase(),
+    }
 }
 
 fn replace_cmd(text: &str, trigger: &str, repl: &str) -> String {
@@ -819,7 +852,7 @@ fn replace_cmd(text: &str, trigger: &str, repl: &str) -> String {
         let Some(rel) = lower[idx..].find(&needle) else { break };
         let pos = idx + rel;
         let end = pos + needle.len();
-        if prev_is_alnum(text, pos) || next_is_alnum(text, end) {
+        if !(sentence_boundary_before(text, pos) && sentence_boundary_after(text, end)) {
             let Some(c) = text[pos..].chars().next() else { break };
             out.push_str(&text[idx..pos + c.len_utf8()]);
             idx = pos + c.len_utf8();
@@ -830,12 +863,13 @@ fn replace_cmd(text: &str, trigger: &str, repl: &str) -> String {
             out.pop();
         }
         let mut after = end;
-        let mut punct_seen = 0;
-        for c in text[after..].chars() {
-            if punct_seen == 0 && matches!(c, '.' | ',' | '!' | '?' | ';' | ':') {
-                punct_seen += 1;
+        if let Some(c) = text[after..].chars().next() {
+            if matches!(c, '.' | ',' | '!' | '?' | ';' | ':') {
                 after += c.len_utf8();
-            } else if c == ' ' || c == '\t' {
+            }
+        }
+        for c in text[after..].chars() {
+            if c == ' ' || c == '\t' {
                 after += c.len_utf8();
             } else {
                 break;
@@ -943,3 +977,20 @@ fn llm_cleanup(text: &str, s: &Settings) -> Option<String> {
 
 #[derive(Serialize)]
 pub struct _Unused;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn voice_commands_are_strict() {
+        // Mentions inside a sentence are never touched (regression: a dictation talking about "new line").
+        let s = "It makes sense if I start using new line, new paragraph. Because I know you are gonna like use the new line now.";
+        assert_eq!(apply_voice_formatting(s), s);
+        let s2 = "Anytime you speak, they just added a new line if they want. They have to break the line, if they want.";
+        assert_eq!(apply_voice_formatting(s2), s2);
+        // A standalone sentence command works.
+        assert_eq!(apply_voice_formatting("Send it to Alice. New line. Then call."), "Send it to Alice.\nThen call.");
+        assert_eq!(apply_voice_formatting("First part. New paragraph. Second part."), "First part.\n\nSecond part.");
+    }
+}

@@ -20,6 +20,8 @@ pub struct Settings {
     pub sounds: bool,
     pub save_audio: bool,
     pub low_cpu: bool,
+    /// Spoken "new line" / "new paragraph" commands (strict: the phrase must be its own sentence).
+    pub voice_commands: bool,
     pub cleanup_enabled: bool,
     pub cleanup_base_url: String,
     pub cleanup_api_key: String,
@@ -41,6 +43,7 @@ impl Default for Settings {
             sounds: true,
             save_audio: true,
             low_cpu: false,
+            voice_commands: false,
             cleanup_enabled: false,
             cleanup_base_url: "https://api.openai.com/v1".into(),
             cleanup_api_key: String::new(),

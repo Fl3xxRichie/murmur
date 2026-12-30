@@ -71,9 +71,11 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 4. **Esc** cancels an in-flight dictation, and the pill has a **✕** button that closes it. The overlay
    never takes focus; it hides itself automatically when the session ends (Done after ~1 s, cancelled or
    empty immediately).
-6. **Line breaks**: say "new line" or "new paragraph" and Murmur inserts a line break / blank line at
-   that point. Long multi-sentence dictations (>300 characters) are additionally split into paragraphs
-   automatically by tinypar. Short utterances stay one line unless the optional AI cleanup is enabled.
+6. **Line breaks**: long multi-sentence dictations (>300 characters) are split into paragraphs
+   automatically by tinypar (content-based, like Wispr Flow's formatter). Short utterances stay one
+   line unless the optional AI cleanup is enabled. An optional **Spoken line commands** toggle
+   (Settings, off by default) lets you say "New line." / "New paragraph." as its own sentence to force
+   a break — strict matching, so mentioning the words inside a sentence never changes the text.
 5. Tune in the hub:
    - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
