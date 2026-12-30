@@ -300,17 +300,26 @@ impl Store {
     /// dictionary replacement rule (old -> new) plus a bias phrase for the corrected wording.
     /// Returns the pairs promoted in this call.
     pub fn auto_learn(&self, pairs: &[(String, String)]) -> Vec<String> {
-        let c = self.db.lock();
+        // One transaction per call so a crash mid-way cannot leave a rule without its candidate
+        // cleanup (or a half-written bias phrase).
+        let mut guard = self.db.lock();
+        let tx = match guard.transaction() {
+            Ok(t) => t,
+            Err(e) => {
+                crate::log_line(&format!("autolearn: could not start transaction: {e}"));
+                return Vec::new();
+            }
+        };
         let mut added: Vec<String> = Vec::new();
         for (old, new) in pairs {
             // Already covered by a dictionary phrase? Nothing to learn.
-            let exists: i64 = c
+            let exists: i64 = tx
                 .query_row("SELECT COUNT(*) FROM dictionary WHERE lower(phrase) = lower(?1)", [old], |r| r.get(0))
                 .unwrap_or(0);
             if exists > 0 {
                 continue;
             }
-            let count: i64 = c
+            let count: i64 = tx
                 .query_row(
                     "SELECT count FROM learn_candidates WHERE old_l = lower(?1) AND new_l = lower(?2)",
                     params![old, new],
@@ -318,38 +327,42 @@ impl Store {
                 )
                 .unwrap_or(0);
             if count + 1 >= 2 {
-                if c.execute(
+                if tx.execute(
                     "INSERT INTO dictionary (phrase, replacement, enabled, created) VALUES (?1,?2,1,?3)",
                     params![old, new, now_ms()],
                 )
                 .is_ok()
                 {
-                    let bias_exists: i64 = c
+                    let bias_exists: i64 = tx
                         .query_row("SELECT COUNT(*) FROM dictionary WHERE lower(phrase) = lower(?1)", [new], |r| r.get(0))
                         .unwrap_or(0);
                     if bias_exists == 0 && new.split_whitespace().count() <= 2 {
-                        let _ = c.execute(
+                        let _ = tx.execute(
                             "INSERT INTO dictionary (phrase, replacement, enabled, created) VALUES (?1,'',1,?2)",
                             params![new, now_ms() + 1],
                         );
                     }
                     added.push(format!("{old} -> {new}"));
                 }
-                let _ = c.execute(
+                let _ = tx.execute(
                     "DELETE FROM learn_candidates WHERE old_l = lower(?1) AND new_l = lower(?2)",
                     params![old, new],
                 );
             } else if count == 0 {
-                let _ = c.execute(
+                let _ = tx.execute(
                     "INSERT INTO learn_candidates (old, new, old_l, new_l, count, created) VALUES (?1,?2,lower(?1),lower(?2),1,?3)",
                     params![old, new, now_ms()],
                 );
             } else {
-                let _ = c.execute(
+                let _ = tx.execute(
                     "UPDATE learn_candidates SET count = count + 1 WHERE old_l = lower(?1) AND new_l = lower(?2)",
                     params![old, new],
                 );
             }
+        }
+        if let Err(e) = tx.commit() {
+            crate::log_line(&format!("autolearn: commit failed: {e}"));
+            return Vec::new();
         }
         added
     }
@@ -426,5 +439,36 @@ impl Store {
         let c = self.db.lock();
         c.execute("DELETE FROM snippets WHERE id = ?1", [id]).map_err(|e| e.to_string())?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_store(name: &str) -> (Store, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("murmur-test-{}-{}-{}", name, std::process::id(), now_ms()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = Store::open(&dir.join("history.db")).unwrap();
+        (store, dir)
+    }
+
+    #[test]
+    fn auto_learn_promotes_only_on_second_sighting() {
+        let (store, dir) = temp_store("autolearn");
+        let pair = vec![("composer".to_string(), "computer".to_string())];
+        // First sighting only records a candidate.
+        assert!(store.auto_learn(&pair).is_empty());
+        assert!(store.list_dictionary().is_empty());
+        // Second sighting promotes it to a replacement rule plus a bias phrase.
+        assert_eq!(store.auto_learn(&pair), vec!["composer -> computer".to_string()]);
+        let dict = store.list_dictionary();
+        assert!(dict.iter().any(|d| d.phrase == "composer" && d.replacement == "computer"));
+        assert!(dict.iter().any(|d| d.phrase == "computer" && d.replacement.is_empty()));
+        // Once the rule exists, nothing further is added.
+        assert!(store.auto_learn(&pair).is_empty());
+        assert_eq!(store.list_dictionary().len(), 2);
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

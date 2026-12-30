@@ -141,7 +141,9 @@ fn engine_main(app: AppHandle, rx: Receiver<EngineCmd>) {
                 hide_at = None;
                 if let Some(m) = models.as_ref() {
                     crate::log_line("engine: session start");
-                    let end = session_run(&app, m, lid_model.as_mut(), &rx);
+                    let end = guarded_session(&app, m, lid_model.as_mut(), |m, lid| {
+                        session_run(&app, m, lid, &rx)
+                    });
                     crate::log_line(&format!("engine: session end {end:?}"));
                     hide_at = match schedule_hide(end) {
                         Some(t) => Some(t),
@@ -156,7 +158,9 @@ fn engine_main(app: AppHandle, rx: Receiver<EngineCmd>) {
                 hide_at = None;
                 if let Some(m) = models.as_ref() {
                     crate::log_line(&format!("engine: dev wav run {path}"));
-                    let end = run_wav_session(&app, m, lid_model.as_mut(), &path, &rx);
+                    let end = guarded_session(&app, m, lid_model.as_mut(), |m, lid| {
+                        run_wav_session(&app, m, lid, &path, &rx)
+                    });
                     crate::log_line(&format!("engine: session end {end:?}"));
                     hide_at = match schedule_hide(end) {
                         Some(t) => Some(t),
@@ -173,6 +177,35 @@ fn engine_main(app: AppHandle, rx: Receiver<EngineCmd>) {
             }
             _ => {}
         }
+    }
+}
+
+/// Run one session behind `catch_unwind`: a panic must not kill the engine thread, which owns the
+/// loaded models and the only receiver on the command channel. Without this guard a single panic
+/// leaves the app running (tray, hub) while every later push-to-talk is silently dropped.
+fn guarded_session(
+    app: &AppHandle,
+    models: &Models,
+    lid_model: Option<&mut lid::Model>,
+    run: impl FnOnce(&Models, Option<&mut lid::Model>) -> SessionEnd,
+) -> SessionEnd {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(models, lid_model))) {
+        Ok(end) => end,
+        Err(payload) => {
+            let msg = panic_message(&*payload);
+            crate::log_line(&format!("engine: session panicked: {msg}"));
+            fail(app, format!("internal error: {msg}"))
+        }
+    }
+}
+
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "unknown panic".to_string()
     }
 }
 
@@ -460,6 +493,9 @@ fn session_run(
                 chunks += 1;
                 if level > peak { peak = level; }
                 buffer.extend_from_slice(&samples);
+                // A session created by the LID gate below is seeded with `buffer`, which already
+                // contains this chunk; remember that so the chunk is not pushed a second time.
+                let mut pushed_current = false;
                 if last_level_emit.elapsed() >= Duration::from_millis(45) {
                     last_level_emit = Instant::now();
                     let _ = app.emit("overlay-level", json!({"level": level}));
@@ -492,6 +528,7 @@ fn session_run(
                                         }
                                         lang = lc;
                                         session = Some(sess);
+                                        pushed_current = true;
                                         let _ = app.emit(
                                             "overlay-state",
                                             json!({"state": "listening", "app": app_name, "lang": lang, "hotkey": hotkey_keys, "size": overlay_size}),
@@ -508,14 +545,16 @@ fn session_run(
                     }
                 }
 
-                if let Some(sess) = session.as_mut() {
-                    let evs = sess.push(&samples);
-                    if !evs.is_empty() {
-                        for ev in evs {
-                            apply_ev(ev, &mut committed, &mut open, &mut tail);
+                if !pushed_current {
+                    if let Some(sess) = session.as_mut() {
+                        let evs = sess.push(&samples);
+                        if !evs.is_empty() {
+                            for ev in evs {
+                                apply_ev(ev, &mut committed, &mut open, &mut tail);
+                            }
+                            let text = join_seq(&committed, &open, &tail);
+                            let _ = app.emit("overlay-text", json!({"text": text}));
                         }
-                        let text = join_seq(&committed, &open, &tail);
-                        let _ = app.emit("overlay-text", json!({"text": text}));
                     }
                 }
             }
@@ -583,7 +622,26 @@ fn session_run(
         return SessionEnd::Empty;
     }
 
-    let final_text = post_process(&raw, &settings, &dict, &snippets, &style);
+    let rules_text = post_process(&raw, &settings, &dict, &snippets, &style);
+    // Optional AI cleanup runs on a worker thread. The engine thread keeps draining commands while
+    // it waits (Esc / overlay close cancel immediately, a new PTT press is remembered) and gives up
+    // at CLEANUP_DEADLINE, inserting the local text unchanged.
+    let mut pending_ptt = false;
+    let mut final_text = rules_text.clone();
+    let mut cleanup_applied = false;
+    if settings.cleanup_enabled {
+        match cleanup_with_wait(&rules_text, &settings, &style, rx, &mut pending_ptt) {
+            Ok(Some(c)) => {
+                let c = c.trim().to_string();
+                if !c.is_empty() {
+                    final_text = c;
+                    cleanup_applied = true;
+                }
+            }
+            Ok(None) => {}
+            Err(()) => return SessionEnd::Cancelled,
+        }
+    }
     let _ = app.emit("overlay-state", json!({"state": "inserting", "text": final_text, "size": overlay_size}));
 
     let mut insert_err: Option<String> = None;
@@ -610,9 +668,10 @@ fn session_run(
             audio_file = Some(name);
         }
     }
-    // Auto-learn: repeated misheard -> corrected pairs (e.g. raw "futures" -> cleaned "features").
-    if settings.auto_learn {
-        let pairs = learn_pairs(&raw, &final_text);
+    // Auto-learn only pairs introduced by the AI cleanup pass (rules_text -> cleaned text), never
+    // deterministic snippet/dictionary/style edits, and never when cleanup did not run or failed.
+    if settings.auto_learn && cleanup_applied {
+        let pairs = learn_pairs(&rules_text, &final_text);
         if !pairs.is_empty() {
             let added = state.store.auto_learn(&pairs);
             for a in &added {
@@ -637,6 +696,9 @@ fn session_run(
     let _ = app.emit("history-changed", json!({}));
 
     if let Some(e) = insert_err {
+        if pending_ptt {
+            send_cmd(EngineCmd::PttDown);
+        }
         return fail(app, format!("insert failed: {e}"));
     }
 
@@ -644,6 +706,10 @@ fn session_run(
         "overlay-state",
         json!({"state": "done", "text": final_text, "ms": ms, "app": app_name, "lang": lang, "size": overlay_size}),
     );
+    // A push-to-talk press that arrived while the cleanup request was in flight starts now.
+    if pending_ptt {
+        send_cmd(EngineCmd::PttDown);
+    }
     SessionEnd::Done
 }
 
@@ -784,12 +850,22 @@ fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[
         t = replace_phrase_ci(&t, d.phrase.trim(), d.replacement.trim());
     }
     t = apply_style(&t, style);
-    if settings.cleanup_enabled {
-        if let Some(c) = llm_cleanup(&t, settings, style) {
-            t = c;
-        }
-    }
     t.trim().to_string()
+}
+
+/// Lowercase `text` and keep a map from every byte of the folded string back to the original
+/// byte offset of the character it came from (`map.len() == folded.len() + 1`, last entry =
+/// text.len()). Lowercasing can change a character's byte length (e.g. `İ` -> `i` + combining
+/// dot, `ẞ` -> `ß`), so offsets found in the folded string must never slice the original directly.
+fn fold_with_map(text: &str) -> (String, Vec<usize>) {
+    let mut folded = String::with_capacity(text.len());
+    let mut map: Vec<usize> = Vec::with_capacity(text.len() + 1);
+    for (i, ch) in text.char_indices() {
+        folded.extend(ch.to_lowercase());
+        map.resize(folded.len(), i);
+    }
+    map.push(text.len());
+    (folded, map)
 }
 
 fn prev_is_alnum(text: &str, pos: usize) -> bool {
@@ -806,22 +882,32 @@ pub fn replace_phrase_ci(text: &str, needle: &str, repl: &str) -> String {
     if needle.is_empty() {
         return text.to_string();
     }
-    let lower_text = text.to_lowercase();
-    let lower_needle = needle.to_lowercase();
+    let needle_folded = needle.to_lowercase();
+    if needle_folded.is_empty() {
+        return text.to_string();
+    }
+    let (folded, map) = fold_with_map(text);
     let mut out = String::with_capacity(text.len() + 16);
-    let mut idx = 0usize;
-    while idx < text.len() {
-        let Some(rel) = lower_text[idx..].find(&lower_needle) else { break };
-        let pos = idx + rel;
-        let end = pos + lower_needle.len();
+    // `fidx` indexes the folded string, `idx` the original; map[fidx] == idx at char boundaries.
+    let (mut fidx, mut idx) = (0usize, 0usize);
+    while fidx < folded.len() {
+        let Some(rel) = folded[fidx..].find(&needle_folded) else { break };
+        let fpos = fidx + rel;
+        let fend = fpos + needle_folded.len();
+        let (pos, end) = (map[fpos], map[fend]);
         if !prev_is_alnum(text, pos) && !next_is_alnum(text, end) {
             out.push_str(&text[idx..pos]);
             out.push_str(repl);
             idx = end;
+            fidx = fend;
         } else {
+            // Not a whole-word match: skip past the original character the match starts in.
             let Some(c) = text[pos..].chars().next() else { break };
-            out.push_str(&text[idx..pos + c.len_utf8()]);
-            idx = pos + c.len_utf8();
+            let next = pos + c.len_utf8();
+            let next_f = map.partition_point(|&m| m < next);
+            out.push_str(&text[idx..next]);
+            idx = next;
+            fidx = next_f.max(fidx + 1);
         }
     }
     out.push_str(&text[idx..]);
@@ -1029,18 +1115,25 @@ fn sentence_boundary_after(text: &str, end: usize) -> bool {
 }
 
 fn replace_cmd(text: &str, trigger: &str, repl: &str) -> String {
-    let lower = text.to_lowercase();
     let needle = trigger.to_lowercase();
+    if needle.is_empty() {
+        return text.to_string();
+    }
+    let (folded, map) = fold_with_map(text);
     let mut out = String::with_capacity(text.len());
-    let mut idx = 0usize;
-    while idx < text.len() {
-        let Some(rel) = lower[idx..].find(&needle) else { break };
-        let pos = idx + rel;
-        let end = pos + needle.len();
+    let (mut fidx, mut idx) = (0usize, 0usize);
+    while fidx < folded.len() {
+        let Some(rel) = folded[fidx..].find(&needle) else { break };
+        let fpos = fidx + rel;
+        let fend = fpos + needle.len();
+        let (pos, end) = (map[fpos], map[fend]);
         if !(sentence_boundary_before(text, pos) && sentence_boundary_after(text, end)) {
             let Some(c) = text[pos..].chars().next() else { break };
-            out.push_str(&text[idx..pos + c.len_utf8()]);
-            idx = pos + c.len_utf8();
+            let next = pos + c.len_utf8();
+            let next_f = map.partition_point(|&m| m < next);
+            out.push_str(&text[idx..next]);
+            idx = next;
+            fidx = next_f.max(fidx + 1);
             continue;
         }
         out.push_str(&text[idx..pos]);
@@ -1062,6 +1155,7 @@ fn replace_cmd(text: &str, trigger: &str, repl: &str) -> String {
         }
         out.push_str(repl);
         idx = after;
+        fidx = map.partition_point(|&m| m < after);
     }
     out.push_str(&text[idx..]);
     out
@@ -1159,6 +1253,74 @@ fn learn_pairs(raw: &str, final_text: &str) -> Vec<(String, String)> {
     out
 }
 
+/// How long a dictation waits for the optional AI cleanup before inserting the local text anyway.
+const CLEANUP_DEADLINE: Duration = Duration::from_secs(6);
+
+/// Drain engine commands while waiting on cleanup. Returns true when the user cancelled.
+fn drain_during_cleanup(rx: &Receiver<EngineCmd>, pending_ptt: &mut bool) -> bool {
+    loop {
+        match rx.try_recv() {
+            Ok(EngineCmd::Cancel) | Ok(EngineCmd::Dismiss) => return true,
+            Ok(EngineCmd::PttDown) => *pending_ptt = true,
+            Ok(EngineCmd::PttUp) => *pending_ptt = false,
+            Ok(_) => {}
+            Err(mpsc::TryRecvError::Empty) => return false,
+            Err(mpsc::TryRecvError::Disconnected) => return true,
+        }
+    }
+}
+
+/// Run the optional AI cleanup on a worker thread and wait at most CLEANUP_DEADLINE for it. While
+/// waiting, engine commands are still drained so Esc / the overlay close button cancel immediately
+/// and a fresh push-to-talk press is remembered (`pending_ptt`) instead of being lost. PttUp clears
+/// that flag, so tapping the hotkey during the wait does not leave a stuck dictation.
+fn cleanup_with_wait(
+    text: &str,
+    s: &Settings,
+    style: &str,
+    rx: &Receiver<EngineCmd>,
+    pending_ptt: &mut bool,
+) -> Result<Option<String>, ()> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    let (tx, crx) = mpsc::channel::<Option<String>>();
+    let text = text.to_string();
+    let settings = s.clone();
+    let style = style.to_string();
+    let spawned = std::thread::Builder::new()
+        .name("murmur-cleanup".into())
+        .spawn(move || {
+            let _ = tx.send(llm_cleanup(&text, &settings, &style));
+        });
+    if spawned.is_err() {
+        crate::log_line("cleanup: could not spawn worker; using local text");
+        return Ok(None);
+    }
+    let deadline = Instant::now() + CLEANUP_DEADLINE;
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            crate::log_line("cleanup: deadline exceeded; using local text");
+            return Ok(None);
+        }
+        match crx.recv_timeout((deadline - now).min(Duration::from_millis(50))) {
+            Ok(out) => {
+                if drain_during_cleanup(rx, pending_ptt) {
+                    return Err(());
+                }
+                return Ok(out);
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(None),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if drain_during_cleanup(rx, pending_ptt) {
+                    return Err(());
+                }
+            }
+        }
+    }
+}
+
 fn llm_cleanup(text: &str, s: &Settings, style: &str) -> Option<String> {
     let base = s.cleanup_base_url.trim().trim_end_matches('/');
     let model = s.cleanup_model.trim();
@@ -1180,7 +1342,7 @@ fn llm_cleanup(text: &str, s: &Settings, style: &str) -> Option<String> {
         body["reasoning_effort"] = json!(s.cleanup_reasoning_effort.trim());
     }
     let mut req = ureq::post(&url)
-        .timeout(Duration::from_secs(20))
+        .timeout(CLEANUP_DEADLINE)
         .set("Content-Type", "application/json");
     if !s.cleanup_api_key.trim().is_empty() {
         req = req.set("Authorization", &format!("Bearer {}", s.cleanup_api_key.trim()));
@@ -1232,6 +1394,25 @@ mod tests {
         assert!(out.starts_with("Test right now, so you said fixed and running.\n1. Your insert method is back on paste."), "{out}");
         assert!(out.contains("\n2. Settings Description. Updated to say so."), "{out}");
         assert!(out.contains("\n3. Mum 0.1.4 installed."), "{out}");
+    }
+
+    #[test]
+    fn replacements_are_safe_with_length_changing_lowercase() {
+        // Regression: lowercasing `İ` expands it to two chars (`i` + combining dot). Offsets
+        // found in the lowercased string used to be applied to the original string directly,
+        // which panicked (or silently skipped the replacement) on text containing such chars.
+        let prefix = "İİİİİİİİİİ";
+        assert_eq!(replace_phrase_ci(&format!("{prefix}: hello"), "hello", "X"), format!("{prefix}: X"));
+        assert_eq!(replace_phrase_ci("İİ hello there", "hello", "Hi"), "İİ Hi there");
+        assert_eq!(replace_phrase_ci("Straße test", "test", "X"), "Straße X");
+        // Whole-word behavior is preserved.
+        assert_eq!(replace_phrase_ci("İİ othello hello", "hello", "X"), "İİ othello X");
+        assert_eq!(replace_phrase_ci("İİ nothing", "hello", "X"), "İİ nothing");
+        assert_eq!(replace_phrase_ci("Hello WORLD", "world", "X"), "Hello X");
+        // Spoken line commands after a lower-case-expanding char.
+        assert_eq!(replace_cmd("İİİİİİİİİİ. New line. Next.", "new line", "\n"), "İİİİİİİİİİ.\nNext.");
+        assert_eq!(replace_cmd("İİ talk about new line here.", "new line", "\n"), "İİ talk about new line here.");
+        assert_eq!(replace_cmd("İİ. NEW LINE. Next.", "new line", "\n"), "İİ.\nNext.");
     }
 }
 
