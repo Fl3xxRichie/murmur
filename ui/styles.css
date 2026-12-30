@@ -12,6 +12,11 @@
   --muted: #6B6B6B;
   --border: #1A1A1A;
   --hair: #D5D0C8;
+  /* Atelier material swatches (bundled, procedural, no stock images) */
+  --tex-marble: url("textures/carrara.webp");
+  --tex-dark-marble: url("textures/marquina.webp");
+  --tex-walnut: url("textures/walnut.webp");
+  --tex-brass: url("textures/brass.webp");
   --red: #C0392B;
   --red-bg: #FDF0EE;
   --green: #1A7F4E;
@@ -64,7 +69,7 @@ input::placeholder, textarea::placeholder { color: #8A8680; }
 .brand-mark { width: 40px; height: 40px; flex: none; display: block; }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-name { font-size: 19px; font-weight: 700; line-height: 1.1; letter-spacing: -0.45px; color: var(--fg-inv); white-space: nowrap; }
-.brand-tag { margin-left: 6px; vertical-align: middle; font-family: var(--mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: #ff9a6b; }
+.brand-tag { margin-left: 6px; vertical-align: middle; padding: 2px 5px; font-family: var(--mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--ink); background-color: #B08D57; background-image: var(--tex-brass); background-size: cover; background-position: center; }
 .brand-sub { margin-top: 5px; font-family: var(--mono); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.16em; color: #b0bfb4; white-space: nowrap; }
 
 .nav { flex: 1; overflow-y: auto; padding: 12px 0; }
@@ -108,11 +113,14 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 
 /* stats: template .stats-grid / .stat-card */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
-.stat { min-width: 0; background: #fff; border: 2px solid var(--border); box-shadow: var(--shadow); padding: 16px 18px; }
+/* Carrara marble slabs, softened with a flat white veil so the small labels keep their contrast */
+.stat { min-width: 0; border: 2px solid var(--border); box-shadow: var(--shadow); padding: 16px 18px; background-color: #fff; background-image: linear-gradient(rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.20)), var(--tex-marble); background-position: center; background-size: cover; }
 .stat-label { display: block; font-family: var(--mono); font-size: 10px; font-weight: 600; line-height: 1.4; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 .stat-value { margin-top: 8px; font-size: 30px; font-weight: 700; line-height: 1.08; letter-spacing: -1px; color: var(--fg); overflow-wrap: anywhere; }
 .stat-value .unit { margin-left: 4px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .stat-hint { margin-top: 4px; font-size: 11px; color: var(--muted); }
+/* darker muted text on the marble slabs to keep contrast above 4.5:1 */
+.stat .stat-label, .stat .stat-hint, .stat .stat-value .unit { color: #4F4F4F; }
 
 /* sections / cards: template .section + .section-header */
 .panel { min-width: 0; background: #fff; border: 2px solid var(--border); box-shadow: var(--shadow); padding: 20px; margin-bottom: 24px; }
@@ -124,6 +132,14 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .section-title { font-family: var(--mono); font-size: 11px; font-weight: 700; line-height: 1.4; text-transform: uppercase; letter-spacing: 0.12em; color: var(--fg); }
 .section-sub { margin-top: 2px; font-size: 12px; color: var(--muted); }
 .feed-panel { padding: 0; overflow: hidden; }
+
+/* Atelier: walnut strip across the Dictation History header */
+.feed-panel .section-head.flush { background-color: #5B3A22; background-image: linear-gradient(rgba(18, 10, 6, 0.42), rgba(18, 10, 6, 0.42)), var(--tex-walnut); background-size: cover; background-position: center; }
+.feed-panel .section-title { color: var(--bg); }
+.feed-panel .section-sub { color: #F1EDE6; }
+.feed-panel .section-icon { border-color: var(--bg); background: transparent; color: var(--bg); }
+/* small walnut inlay tiles behind the section icons in the other panels */
+.panel:not(.feed-panel) .section-icon { background-color: #5B3A22; background-image: var(--tex-walnut); background-size: cover; background-position: center; color: var(--bg); }
 
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid var(--bg-alt); }
 .panel-title { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; font-weight: 700; line-height: 1.4; text-transform: uppercase; letter-spacing: 0.12em; color: var(--fg); }
@@ -191,7 +207,7 @@ textarea { height: auto; min-height: 70px; padding: 10px 12px; resize: vertical;
 .switch input { position: absolute; inset: 0; z-index: 1; margin: 0; opacity: 0; cursor: pointer; }
 .switch .track { position: absolute; inset: 0; border: 2px solid var(--border); background: var(--bg); }
 .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: var(--fg); transition: transform 0.12s ease; }
-.switch input:checked + .track { background: var(--bg-dark); }
+.switch input:checked + .track { background-color: #B08D57; background-image: var(--tex-brass); background-size: cover; background-position: center; }
 .switch input:checked + .track::after { transform: translateX(16px); background: var(--fg-inv); }
 .switch input:focus-visible + .track { outline: 2px solid var(--border); outline-offset: 2px; }
 
@@ -200,7 +216,7 @@ textarea { height: auto; min-height: 70px; padding: 10px 12px; resize: vertical;
 .sg-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .sg-tab { padding: 6px 12px; border: 2px solid var(--border); background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .sg-tab:hover { background: var(--bg-dark); color: var(--fg-inv); }
-.sg-tab.active { background: var(--bg-dark); color: var(--fg-inv); }
+.sg-tab.active { background-color: #B08D57; background-image: var(--tex-brass); background-size: cover; background-position: center; color: var(--ink); }
 .sg-desc { margin-top: 12px; font-size: 13px; color: var(--muted); }
 .sg-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .sg-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 4px; border: 2px solid var(--border); background: #fff; }
@@ -221,15 +237,16 @@ textarea { height: auto; min-height: 70px; padding: 10px 12px; resize: vertical;
 .style-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
 .style-card { display: block; text-align: left; padding: 18px 18px 16px; border: 2px solid var(--border); background: #fff; color: var(--fg); box-shadow: var(--shadow); cursor: pointer; }
 .style-card:hover { background: var(--bg-alt); }
-.style-card.selected { background: var(--bg-dark); color: var(--fg-inv); }
-.style-card.selected:hover { background: var(--bg-dark); }
+/* Marquina marble on the selected style card */
+.style-card.selected { background-color: var(--bg-dark); background-image: var(--tex-dark-marble); background-size: cover; background-position: center; color: var(--fg-inv); }
+.style-card.selected:hover { background-color: var(--bg-dark); }
 .style-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .style-name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
 .style-check { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; flex: none; border: 2px solid currentColor; }
 .style-card.selected .style-check { border-color: var(--fg-inv); background: var(--fg-inv); color: var(--bg-dark); }
 .style-card.selected .style-check::after { content: ""; width: 8px; height: 5px; border-left: 2px solid var(--bg-dark); border-bottom: 2px solid var(--bg-dark); transform: rotate(-45deg) translateY(-1px); }
 .style-cap { margin-top: 4px; font-family: var(--mono); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.style-card.selected .style-cap { color: #b0bfb4; }
+.style-card.selected .style-cap { color: #E8E4DC; }
 .style-sample { margin-top: 12px; font-size: 13px; line-height: 1.55; color: var(--muted); }
 .style-card.selected .style-sample { color: #E8E4DC; }
 
@@ -241,7 +258,7 @@ textarea { height: auto; min-height: 70px; padding: 10px 12px; resize: vertical;
 .segmented { display: inline-flex; flex-wrap: wrap; gap: 6px; flex: none; }
 .segmented button { padding: 6px 12px; border: 2px solid var(--border); background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .segmented button:hover { background: var(--bg-dark); color: var(--fg-inv); }
-.segmented button.active { background: var(--bg-dark); color: var(--fg-inv); }
+.segmented button.active { background-color: #B08D57; background-image: var(--tex-brass); background-size: cover; background-position: center; color: var(--ink); }
 .about { margin-top: 18px; text-align: center; font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 
 /* inline edit */

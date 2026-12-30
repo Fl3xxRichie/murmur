@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1A7F4E?style=flat-square"></a>
   <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-1A1A1A?style=flat-square">
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
-  <img alt="Version 0.1.14" src="https://img.shields.io/badge/version-0.1.14-1A1A1A?style=flat-square">
+  <img alt="Version 0.1.15" src="https://img.shields.io/badge/version-0.1.15-1A1A1A?style=flat-square">
   <img alt="21 tests passing" src="https://img.shields.io/badge/tests-21%20passing-1A7F4E?style=flat-square">
 </p>
 
@@ -243,7 +243,7 @@ Strict matching means mentioning the words inside a sentence never changes the t
 ## Repository layout
 
 ```
-ui/                      hub (index.html, styles.css, app.js, fonts/) + overlay.html/overlay.js
+ui/                      hub (index.html, styles.css, app.js, fonts/, textures/) + overlay.html/overlay.js
 src-tauri/               Rust app
   src/lib.rs             Tauri setup, tray, commands, AppState
   src/engine.rs          mic → tinyasr session → post-process → insert → history
