@@ -72,7 +72,10 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 4. **Esc** cancels an in-flight dictation, and the pill has a **✕** button that closes it. The overlay
    never takes focus; it hides itself automatically when the session ends (Done after ~1 s, cancelled or
    empty immediately).
-6. **Line breaks**: long multi-sentence dictations (>300 characters) are split into paragraphs
+6. **Lists**: speaking an enumeration ("One, … Two, … Number three …" or "First, … Second, …") is
+   formatted as a numbered list automatically — deterministic rule, no LLM (needs two or more markers in
+   order, each at a sentence boundary; ordinary prose with numbers inside is left alone).
+7. **Line breaks**: long multi-sentence dictations (>300 characters) are split into paragraphs
    automatically by tinypar (content-based, like Wispr Flow's formatter). Short utterances stay one
    line unless the optional AI cleanup is enabled. An optional **Spoken line commands** toggle
    (Settings, off by default) lets you say "New line." / "New paragraph." as its own sentence to force

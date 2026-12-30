@@ -752,6 +752,7 @@ fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[
     } else {
         raw.trim().to_string()
     };
+    t = apply_list_formatting(&t);
     // Snippets: spoken trigger -> expansion (whole-word, case-insensitive).
     for sn in snippets.iter().filter(|s| s.enabled && !s.trigger.trim().is_empty() && !s.expansion.trim().is_empty()) {
         t = replace_phrase_ci(&t, sn.trigger.trim(), sn.expansion.trim());
@@ -803,6 +804,168 @@ pub fn replace_phrase_ci(text: &str, needle: &str, repl: &str) -> String {
     }
     out.push_str(&text[idx..]);
     out
+}
+
+/// Spoken enumerations become a numbered list: "One, ... Two, ... Number three ..." ->
+/// "1. ...\n2. ...\n3. ...". Deterministic, no LLM. Needs >= 2 markers in increasing order, each at a
+/// sentence boundary, so ordinary prose ("I have one apple and two pears") is untouched.
+fn apply_list_formatting(text: &str) -> String {
+    const NUMBERS: [&str; 12] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    const ORDINALS: [&str; 10] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
+    fn boundary_before(text: &str, pos: usize) -> bool {
+        let trimmed = text[..pos].trim_end_matches(|c| c == ' ' || c == '\t');
+        match trimmed.chars().next_back() {
+            None => true,
+            Some(c) => matches!(c, '.' | '!' | '?' | '\n'),
+        }
+    }
+
+    // word tokens with byte offsets
+    let mut toks: Vec<(usize, usize, String)> = Vec::new();
+    let mut cur_start: Option<usize> = None;
+    for (i, c) in text.char_indices() {
+        if c.is_alphanumeric() || c == '\'' {
+            if cur_start.is_none() {
+                cur_start = Some(i);
+            }
+        } else if let Some(st) = cur_start.take() {
+            toks.push((st, i, text[st..i].to_lowercase()));
+        }
+    }
+    if let Some(st) = cur_start {
+        toks.push((st, text.len(), text[st..].to_lowercase()));
+    }
+
+    struct Marker {
+        start: usize,
+        content_start: usize,
+        value: u32,
+    }
+    let mut markers: Vec<Marker> = Vec::new();
+    let mut ti = 0usize;
+    while ti < toks.len() {
+        let (ws, we, ref w) = toks[ti];
+        if !boundary_before(text, ws) {
+            ti += 1;
+            continue;
+        }
+        let (mut value, mut after_idx): (Option<u32>, usize) = (None, ti);
+        if let Some(pos) = NUMBERS.iter().position(|n| n == w) {
+            value = Some(pos as u32 + 1);
+            after_idx = ti + 1;
+        } else if let Some(pos) = ORDINALS.iter().position(|n| n == w) {
+            value = Some(pos as u32 + 1);
+            after_idx = ti + 1;
+        } else if w == "number" && ti + 1 < toks.len() {
+            let (_, _, ref nw) = toks[ti + 1];
+            if let Some(pos) = NUMBERS.iter().position(|n| n == nw).or_else(|| ORDINALS.iter().position(|n| n == nw)) {
+                value = Some(pos as u32 + 1);
+                after_idx = ti + 2;
+            }
+        }
+        let Some(val) = value else {
+            ti += 1;
+            continue;
+        };
+        let word_end = toks[after_idx - 1].1;
+        // after the marker word: optional punctuation, optional "is", required boundary-ish
+        let mut cs = word_end;
+        let rest = &text[cs..];
+        let mut consumed_punct = false;
+        let mut consumed_is = false;
+        loop {
+            let trimmed = rest.trim_start_matches(|c| c == ' ' || c == '\t');
+            let skipped = rest.len() - trimmed.len();
+            let Some(c) = trimmed.chars().next() else { break };
+            if !consumed_punct && matches!(c, ',' | ':' | '.' | ';' | '-') {
+                consumed_punct = true;
+                cs += skipped + c.len_utf8();
+                // recompute rest by loop
+                let rest2 = &text[cs..];
+                let trimmed2 = rest2.trim_start_matches(|c| c == ' ' || c == '\t');
+                let skipped2 = rest2.len() - trimmed2.len();
+                // optional "is "
+                if !consumed_is {
+                    let l2 = trimmed2.to_lowercase();
+                    if l2.starts_with("is ") {
+                        consumed_is = true;
+                        cs += skipped2 + 3;
+                    }
+                }
+                break;
+            }
+            break;
+        }
+        // re-evaluate "is" even without punctuation: "Number three is ..."
+        if !consumed_is {
+            let rest = &text[cs..];
+            let trimmed = rest.trim_start_matches(|c| c == ' ' || c == '\t');
+            let skipped = rest.len() - trimmed.len();
+            if trimmed.to_lowercase().starts_with("is ") {
+                consumed_is = true;
+                cs += skipped + 3;
+            }
+        }
+        // must look like a real enumerator: punctuation or "number" or "is" consumed, or end of text
+        let rest_after = text[cs..].trim_start_matches(|c| c == ' ' || c == '\t');
+        let looks_like_marker = consumed_punct || consumed_is || after_idx > ti + 1 || rest_after.is_empty();
+        if !looks_like_marker {
+            ti += 1;
+            continue;
+        }
+        markers.push(Marker { start: ws, content_start: cs, value: val });
+        ti = after_idx;
+    }
+
+    // Keep the longest strictly-increasing run (>= 2 markers).
+    let mut best: Vec<usize> = Vec::new();
+    let mut run: Vec<usize> = Vec::new();
+    for (i, mk) in markers.iter().enumerate() {
+        if let Some(&last) = run.last() {
+            if mk.value <= markers[last].value {
+                if run.len() > best.len() {
+                    best = run.clone();
+                }
+                run.clear();
+            }
+        }
+        run.push(i);
+    }
+    if run.len() > best.len() {
+        best = run;
+    }
+    if best.len() < 2 {
+        return text.to_string();
+    }
+
+    let first = &markers[best[0]];
+    let prefix = text[..first.start].trim_end();
+    let mut out = String::new();
+    if !prefix.is_empty() {
+        out.push_str(prefix);
+        out.push('\n');
+    }
+    for (k, &mi) in best.iter().enumerate() {
+        let mk = &markers[mi];
+        let end = best.get(k + 1).map(|&n| markers[n].start).unwrap_or(text.len());
+        let item = text[mk.content_start..end].split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut item = item.trim().to_string();
+        if item.is_empty() {
+            continue;
+        }
+        // capitalize the first letter
+        let mut chars = item.chars();
+        if let Some(c0) = chars.next() {
+            if c0.is_alphabetic() {
+                let up: String = c0.to_uppercase().collect();
+                item = format!("{up}{}", chars.as_str());
+            }
+        }
+        out.push_str(&format!("{}. {}", k + 1, item));
+        out.push('\n');
+    }
+    out.trim_end().to_string()
 }
 
 /// Spoken formatting commands, strict: the phrase must be its own sentence ("... done. New line. Next").
@@ -992,5 +1155,26 @@ mod tests {
         // A standalone sentence command works.
         assert_eq!(apply_voice_formatting("Send it to Alice. New line. Then call."), "Send it to Alice.\nThen call.");
         assert_eq!(apply_voice_formatting("First part. New paragraph. Second part."), "First part.\n\nSecond part.");
+    }
+
+    #[test]
+    fn spoken_enumerations_become_numbered_lists() {
+        assert_eq!(
+            apply_list_formatting("One, apples. Two, oranges."),
+            "1. Apples.\n2. Oranges."
+        );
+        assert_eq!(
+            apply_list_formatting("First, buy milk. Second, call Bob."),
+            "1. Buy milk.\n2. Call Bob."
+        );
+        // Ordinary prose with numbers inside stays untouched.
+        let prose = "I have one apple and two pears.";
+        assert_eq!(apply_list_formatting(prose), prose);
+        // The real 58 s dictation that mixed "One,", "Number three is", "Number four:".
+        let d = "Test right now, so you said fixed and running. One, your insert method is back on paste. Momo only set the clipboard and sent Control V. Type Moot Fix anyway.\n\nLine breaks now go out as shifts plus enter. Number three is Settings Description. Updated to say so.\n\nNumber four: Mum 0.1.4 installed. Launch log shows, mum version 0.1.4.";
+        let out = apply_list_formatting(d);
+        assert!(out.starts_with("Test right now, so you said fixed and running.\n1. Your insert method is back on paste."), "{out}");
+        assert!(out.contains("\n2. Settings Description. Updated to say so."), "{out}");
+        assert!(out.contains("\n3. Mum 0.1.4 installed."), "{out}");
     }
 }
