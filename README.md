@@ -23,7 +23,7 @@ Built as a faster, private alternative to Wispr Flow, powered by
 | Speech recognition | tinyasr on-device, INT4 Zipformer | Cloud (Canto-2), always-online |
 | Model size | 38 MB | n/a (server side) |
 | Streaming partials | Yes, live in the overlay | Yes |
-| End-to-end latency | ~130 ms (measured, this laptop) | 770–1700 ms (measured from its DB) |
+| End-to-end latency | ~150 ms (measured, this laptop) | 770–1700 ms (measured from its DB) |
 | Account required | No | Yes (WorkOS) |
 | Price | Free / self-hosted | Subscription |
 | Dictionary (phrase → replacement) | Yes | Yes |
@@ -48,8 +48,11 @@ python scripts/fetch_models.py      # ~40 MB: en-ru-uk.tzf, silero_vad.onnx, tin
 npm run build                       # npx tauri build -> NSIS installer
 ```
 
-Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.0_x64-setup.exe`.
+Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.9_x64-setup.exe`.
 For iteration: `npm run dev` (debug build; the model runs unoptimised, use release for real use).
+
+`fetch_models.py` verifies the SHA-256 of the four default model files (and refuses to keep a
+downloaded file that does not match its pin); extra language packs are not pinned.
 
 ## Importing your Wispr Flow dictionary
 
@@ -68,19 +71,21 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
    each character and sends line breaks as Shift+Enter (never a bare Enter, so chat boxes don't submit).
    The pill appears at the bottom of the screen with live text and a waveform.
 3. Release either key. The cleaned text is inserted into the focused window (clipboard paste by
-   default, or unicode typing if you prefer).
+   default, or unicode typing if you prefer). Paste restores the previous clipboard text afterwards
+   only if the clipboard still holds the transcript; if the clipboard holds an image or files, Murmur
+   types the text instead so that content is not destroyed.
 4. **Esc** cancels an in-flight dictation, and the pill has a **✕** button that closes it. The overlay
    never takes focus; it hides itself automatically when the session ends (Done after ~1 s, cancelled or
    empty immediately).
-6. **Lists**: speaking an enumeration ("One, … Two, … Number three …" or "First, … Second, …") is
+5. **Lists**: speaking an enumeration ("One, … Two, … Number three …" or "First, … Second, …") is
    formatted as a numbered list automatically — deterministic rule, no LLM (needs two or more markers in
    order, each at a sentence boundary; ordinary prose with numbers inside is left alone).
-7. **Line breaks**: long multi-sentence dictations (>300 characters) are split into paragraphs
+6. **Line breaks**: long multi-sentence dictations (>300 characters) are split into paragraphs
    automatically by tinypar (content-based, like Wispr Flow's formatter). Short utterances stay one
    line unless the optional AI cleanup is enabled. An optional **Spoken line commands** toggle
    (Settings, off by default) lets you say "New line." / "New paragraph." as its own sentence to force
    a break — strict matching, so mentioning the words inside a sentence never changes the text.
-5. Tune in the hub:
+7. Tune in the hub:
    - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
    - **Snippets** — spoken trigger → expansion ("my email" → your address).
@@ -89,12 +94,14 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
      Slack, Teams, Gmail, Outlook, X, LinkedIn, Notion, ChatGPT, Claude, Gemini — or any custom app/title),
      then choose the style for that group. Matching is on program name or window title, case-insensitive.
    - **Auto-learn** — when AI cleanup turns a repeated mishearing into the right word (twice), the pair is
-     promoted into the Dictionary automatically as a replacement rule + bias phrase (raw vs cleaned word diff,
-     same-length substitutions only; toggle in Settings, on by default).
+     promoted into the Dictionary automatically as a replacement rule + bias phrase (LLM-cleaned vs
+     pre-cleanup word diff, same-length substitutions only; off by default, toggle in Settings).
    - **AI cleanup** — optional formatting pass (Settings → Style): any OpenAI-compatible endpoint,
      e.g. Ollama Cloud `https://ollama.com/v1` with `deepseek-v4.1-flash:1214` and reasoning effort
      `none` (~1.7 s). Rewrites punctuation/structure: spoken enumerations become numbered lists, topic
-     changes become paragraphs. Off by default; runs after the local models.
+     changes become paragraphs. Off by default; runs after the local models. The request runs off the
+     engine thread with a 6 s deadline — if the endpoint is slow or down, the local text is inserted
+     unchanged and dictation stays responsive.
    - **Fix a transcript** — click the pencil on any dictation, correct the text and save. With
      "Learn corrections into Dictionary" ticked, each changed span is stored as a replacement rule
      (old → new) plus a bias phrase for the corrected wording — the Wispr Flow edit-and-learn
@@ -130,7 +137,9 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 - **Recognition**: vendored `vendor/tinyasr` (Apache-2.0). One language per session; context biasing
   via `Session::set_context` with the window title/app and dictionary phrases. `tinypar` adds
   paragraph breaks on longer dictations.
-- **Insertion**: save clipboard text → set clipboard → `SendInput` Ctrl+V → restore previous text.
+- **Insertion**: save clipboard text → set clipboard → `SendInput` Ctrl+V → restore the previous text
+  only if the clipboard still holds the transcript. If the clipboard holds non-text content (images,
+  files), the text is typed with `SendInput` instead so the clipboard is never overwritten.
   `insert::wait_modifiers_up` ensures the user has released the hotkey chord first.
 - **Overlay**: a second Tauri window (`overlay.html`), transparent, `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`,
   non-activating but clickable (✕ dismisses), positioned bottom-centre of the monitor under the cursor,
@@ -169,7 +178,7 @@ Measured on the dev laptop (8 threads, 4 used): models load in ~0.3 s, 14.5 s of
 ~1.7–2.4× realtime with streaming re-decodes, `finish()` takes ~130–275 ms, and key-release → inserted
 text measured 150 ms end-to-end through the app.
 
-Dev helpers (registered as Tauri commands, used for testing): `dev_overlay_preview(mode)` shows the
+Dev helpers (registered as Tauri commands in debug builds only, used for testing): `dev_overlay_preview(mode)` shows the
 pill with canned states, `dev_run_wav(path)` pushes a WAV through the real session pipeline without
 the microphone, `dev_overlay_hide()`.
 
