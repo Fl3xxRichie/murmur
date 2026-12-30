@@ -1,34 +1,75 @@
-# Murmur
+<p align="center">
+  <img src="app-icon.png" width="84" alt="Murmur app icon">
+</p>
 
-Offline dictation for Windows. Hold **Ctrl + Shift**, speak, let go: the words appear in whatever
-window has focus. 38 MB speech model, ~120 MB RAM, no account, no cloud, no subscription.
-Built as a faster, private alternative to Wispr Flow, powered by
-[tinyasr](https://github.com/dkaraush/tinyasr) (INT4 Zipformer, Apache-2.0).
+<h1 align="center">Murmur</h1>
 
-- **Streaming**: live partial text in a pill overlay while you speak, final text with punctuation and
+<p align="center">
+  <strong>Private, offline dictation for Windows.</strong><br>
+  Hold <kbd>Ctrl</kbd> + <kbd>Shift</kbd>, speak, release. Your words land in the focused window.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1A7F4E?style=flat-square"></a>
+  <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-1A1A1A?style=flat-square">
+  <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
+  <img alt="Version 0.1.14" src="https://img.shields.io/badge/version-0.1.14-1A1A1A?style=flat-square">
+  <img alt="21 tests passing" src="https://img.shields.io/badge/tests-21%20passing-1A7F4E?style=flat-square">
+</p>
+
+Murmur is a small desktop dictation app for Windows. A 38 MB speech model runs entirely on your
+machine (INT4 Zipformer via [tinyasr](https://github.com/dkaraush/tinyasr)), streaming text into a
+floating pill while you talk and inserting the finished transcript into the focused window when you
+let go. No account, no cloud, no subscription, no telemetry.
+
+![Murmur dictations window](docs/screenshots/dictations.png)
+
+## Screenshots
+
+| Dictionary | Snippets |
+|:---:|:---:|
+| ![Dictionary](docs/screenshots/dictionary.png) | ![Snippets](docs/screenshots/snippets.png) |
+| **Style groups and AI cleanup** | **Settings** |
+| ![Style groups](docs/screenshots/style.png) | ![Settings](docs/screenshots/settings.png) |
+
+<p align="center">
+  <img src="docs/screenshots/overlay.png" alt="Floating dictation pill" width="760">
+  <br><sub>The overlay pill while listening: live text, waveform, language and target app.</sub>
+</p>
+
+## Highlights
+
+- **Offline by default.** Audio never leaves the machine. History is a local SQLite database and
+  recordings are WAV files in the app data folder.
+- **Fast.** About 150 ms from key release to inserted text on the development laptop
+  (Wispr Flow's own history database averaged 770–1700 ms end to end for the same user).
+- **Streaming.** Live partial text in the overlay while you speak, final text with punctuation and
   capitalization when you release.
-- **Fast**: ~150 ms from key release to inserted text on the dev laptop (Wispr Flow's own history DB
-  averaged 770–1700 ms end-to-end for the same user).
-- **Local**: audio never leaves the machine. History is a local SQLite file; recordings are WAVs in the
-  app data folder.
-- **Context aware**: dictionary phrases bias tinyasr's shallow-fusion decoder (score 3.0: the value
-  that rescued Acme/Acme Cloud without hotword loops; 4.0+ hallucinated repeats in testing). Without
-  dictionary entries it falls back to auto-extracted rare words from the focused window title.
-- **Multilingual**: ships `en-ru-uk` + `tinylid` for auto language detection.
+- **Context aware.** Dictionary phrases bias tinyasr's shallow-fusion decoder (score 3.0, the value
+  that kept uncommon terms from being dropped without hotword loops; 4.0 and above hallucinated
+  repeats in testing). Without dictionary entries it falls back to rare words from the focused
+  window title.
+- **Multilingual.** Ships `en-ru-uk` plus `tinylid` for automatic language detection, and `tinypar`
+  for paragraph breaks on longer dictations.
+- **Per-app styles.** Pick a style (Formal, Casual, Very casual) for groups of apps: personal
+  messengers, work apps, email, or anything else.
+- **Optional AI cleanup.** Any OpenAI-compatible endpoint can format the transcript. Off by default,
+  with a 6 second deadline so a slow endpoint never blocks dictation.
 
 ## Features
 
 | | Murmur | Wispr Flow (1.6.1959) |
 |---|---|---|
-| Speech recognition | tinyasr on-device, INT4 Zipformer | Cloud (Canto-2), always-online |
+| Speech recognition | tinyasr on-device, INT4 Zipformer | Cloud (Canto-2), always online |
 | Model size | 38 MB | n/a (server side) |
 | Streaming partials | Yes, live in the overlay | Yes |
-| End-to-end latency | ~150 ms (measured, this laptop) | 770–1700 ms (measured from its DB) |
+| End-to-end latency | ~150 ms (measured, this laptop) | 770–1700 ms (measured from its database) |
 | Account required | No | Yes (WorkOS) |
 | Price | Free / self-hosted | Subscription |
-| Dictionary (phrase → replacement) | Yes | Yes |
-| Snippets (trigger → expansion) | Yes | Yes |
-| Styles (formal / casual / very casual) | Yes (rule-based) | Yes (LLM) |
+| Dictionary (phrase to replacement) | Yes | Yes |
+| Snippets (trigger to expansion) | Yes | Yes |
+| Styles (formal / casual / very casual) | Yes, plus per-app style groups | Yes (LLM) |
+| Auto-learn from corrections | Optional (local word diff) | Yes |
 | Context-aware biasing | Window title + app + dictionary | Screen / AX context (FlowLens) |
 | Auto language detection | Yes (`tinylid`, en/ru/uk) | Per-language setting |
 | Optional AI cleanup | Any OpenAI-compatible endpoint, off by default | Built-in |
@@ -40,7 +81,8 @@ Built as a faster, private alternative to Wispr Flow, powered by
 
 ## Quick start
 
-Requirements: Rust (MSVC toolchain), Node 22+, the Visual Studio C++ build tools.
+Requirements: Windows 10 or 11, Rust with the MSVC toolchain, Node 22+, the Visual Studio C++
+build tools, and Python 3 for the helper scripts (Pillow is only needed to regenerate the icon).
 
 ```bash
 npm install
@@ -48,68 +90,94 @@ python scripts/fetch_models.py      # ~40 MB: en-ru-uk.tzf, silero_vad.onnx, tin
 npm run build                       # npx tauri build -> NSIS installer
 ```
 
-Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.14_x64-setup.exe`.
-For iteration: `npm run dev` (debug build; the model runs unoptimised, use release for real use).
+The installer is written to `src-tauri/target/release/bundle/nsis/Murmur_0.1.14_x64-setup.exe`.
+Run it, then launch Murmur from the Start menu. It starts in the tray.
 
-`fetch_models.py` verifies the SHA-256 of the four default model files (and refuses to keep a
-downloaded file that does not match its pin); extra language packs are not pinned.
+For iteration, `npm run dev` builds a debug binary. The model runs unoptimized in debug builds, so
+use a release build for real dictation.
 
-## Importing your Wispr Flow dictionary
+`fetch_models.py` verifies the SHA-256 of the four default model files and refuses to keep a
+downloaded file that does not match its pin. Extra language packs are not pinned.
 
-```bash
-python scripts/import_wispr.py     # reads %APPDATA%\Wispr Flow\flow.sqlite -> Murmur dictionary
-```
+## Using Murmur
 
-Copies every live Wispr Flow dictionary entry (phrase + replacement) into Murmur, skipping
-duplicates. The script reads a copy of the Wispr DB, so it works whether or not Wispr Flow is running.
+1. Launch Murmur. It lives in the tray; the hub window shows your dictations, dictionary, styles and
+   settings.
+2. Hold **Ctrl + Shift** (the default; Ctrl+Win, Ctrl+Alt and Alt+Shift are available in Settings)
+   and speak. The pill appears at the bottom of the screen with live text and a waveform.
+3. Release either key. The cleaned text is inserted into the focused window. Paste is the default;
+   Type mode sends unicode keystrokes and writes line breaks as Shift+Enter, so chat boxes do not
+   submit early.
+4. Press **Esc** or click the **✕** on the pill to cancel. The overlay never takes focus and hides
+   itself when the session ends.
+5. Closing the hub hides it; Murmur keeps running in the tray. Use the tray menu to quit.
 
-## Using it
+### Dictionary
 
-1. Launch Murmur. It lives in the tray; the hub window shows your dictations.
-2. Hold **Ctrl + Shift** (the default: Ctrl+Win stays free for Wispr Flow; configurable in Settings:
-   Ctrl+Win, Ctrl+Alt, Alt+Shift) and speak. Insert method defaults to **Paste**; "Type" mode types
-   each character and sends line breaks as Shift+Enter (never a bare Enter, so chat boxes don't submit).
-   The pill appears at the bottom of the screen with live text and a waveform.
-3. Release either key. The cleaned text is inserted into the focused window (clipboard paste by
-   default, or unicode typing if you prefer). Paste restores the previous clipboard text afterwards
-   only if the clipboard still holds the transcript; if the clipboard holds an image or files, Murmur
-   types the text instead so that content is not destroyed.
-4. **Esc** cancels an in-flight dictation, and the pill has a **✕** button that closes it. The overlay
-   never takes focus; it hides itself automatically when the session ends (Done after ~1 s, cancelled or
-   empty immediately).
-5. **Lists**: speaking an enumeration ("One, … Two, … Number three …" or "First, … Second, …") is
-   formatted as a numbered list automatically by a deterministic rule, no LLM involved (it needs two or more markers in
-   order, each at a sentence boundary; ordinary prose with numbers inside is left alone).
-6. **Line breaks**: long multi-sentence dictations (>300 characters) are split into paragraphs
-   automatically by tinypar (content-based, like Wispr Flow's formatter). Short utterances stay one
-   line unless the optional AI cleanup is enabled. An optional **Spoken line commands** toggle
-   (Settings, off by default) lets you say "New line." / "New paragraph." as its own sentence to force
-   a break. Strict matching means mentioning the words inside a sentence never changes the text.
-7. Tune in the hub:
-   - **Dictionary**: phrases bias the recognizer; optional replacement rewrites the text after
-     transcription. Use it for names, products, email addresses.
-   - **Snippets**: spoken trigger → expansion ("my email" → your address).
-   - **Per-app styles (groups)**: Style page tabs: Everything else / Personal messages / Work messages /
-     Email / Other. Pick a tab, add apps from the picker (WhatsApp, Telegram, Discord, Instagram, Messenger,
-     Slack, Teams, Gmail, Outlook, X, LinkedIn, Notion, ChatGPT, Claude, Gemini, or any custom app/title),
-     then choose the style for that group. Matching is on program name or window title, case-insensitive.
-   - **Auto-learn**: when AI cleanup turns a repeated mishearing into the right word (twice), the pair is
-     promoted into the Dictionary automatically as a replacement rule + bias phrase (LLM-cleaned vs
-     pre-cleanup word diff, same-length substitutions only; off by default, toggle in Settings).
-   - **AI cleanup**: optional formatting pass (Settings → Style): any OpenAI-compatible endpoint,
-     e.g. Ollama Cloud `https://ollama.com/v1` with `deepseek-v4.1-flash:1214` and reasoning effort
-     `none` (~1.7 s). Rewrites punctuation/structure: spoken enumerations become numbered lists, topic
-     changes become paragraphs. Off by default; runs after the local models. The request runs off the
-     engine thread with a 6 s deadline. If the endpoint is slow or down, the local text is inserted
-     unchanged and dictation stays responsive.
-   - **Fix a transcript**: click the pencil on any dictation, correct the text and save. With
-     "Learn corrections into Dictionary" ticked, each changed span is stored as a replacement rule
-     (old → new) plus a bias phrase for the corrected wording, the Wispr Flow edit-and-learn
-     behaviour, done locally (word-level diff, nothing uploaded).
-   - **Style**: Formal / Casual / Very casual, plus optional AI cleanup via any OpenAI-compatible
-     `/chat/completions` endpoint.
-   - **Settings**: hotkey, language (auto/en/ru/uk), insert method, overlay size (small/large), clipboard restore, sounds,
-     audio saving, low-CPU mode, launch at login.
+Add names, jargon and products so the recognizer hears them correctly. Phrases bias the recognizer
+through shallow fusion; an optional replacement rewrites the text after transcription. Entries can be
+toggled on and off or deleted at any time.
+
+### Snippets
+
+Say a trigger, get an expansion. Matching is whole-phrase and case-insensitive, so "my email"
+becomes whatever address you configured.
+
+### Per-app styles
+
+The Style page has five tabs: Everything else, Personal messages, Work messages, Email and Other.
+Pick a tab, add apps from the picker (WhatsApp, Telegram, Discord, Instagram, Messenger, Slack,
+Teams, Gmail, Outlook, X, LinkedIn, Notion, ChatGPT, Claude, Gemini, or any custom app or window
+title), then choose the style for that group. Matching checks the program name and window title,
+case-insensitively. Everything else keeps the main style.
+
+### AI cleanup (optional)
+
+Murmur can send the transcript through any OpenAI-compatible `/chat/completions` endpoint for a
+formatting pass: fix punctuation and capitalization, remove filler words, turn spoken enumerations
+into numbered lists and split topic changes into paragraphs. It is off by default and runs after the
+local models. The request runs on a worker thread with a 6 second deadline, so if the endpoint is
+slow or down the local text is inserted unchanged and dictation stays responsive.
+
+Example: Ollama Cloud at `https://ollama.com/v1` with `deepseek-v4.1-flash:1214` and reasoning
+effort `none` takes about 1.7 s.
+
+### Edit and learn
+
+Click the pencil on any dictation to correct the text and save it. With "Learn corrections into
+Dictionary" ticked, each changed span is stored as a replacement rule (old to new) plus a bias
+phrase for the corrected wording. The diff runs locally; nothing is uploaded.
+
+With **Auto-learn dictionary** enabled (off by default), corrections introduced by AI cleanup are
+counted and, after the same correction appears twice, promoted into the Dictionary as a replacement
+rule and bias phrase. Only words changed by the cleanup pass are considered (same-length
+substitutions, no digits), never deterministic snippet, dictionary or style edits.
+
+### Lists and line breaks
+
+Spoken enumerations ("One, ... Two, ... Number three ..." or "First, ... Second, ...") are formatted
+as numbered lists automatically by a deterministic rule with no LLM involved. It needs two or more
+markers in increasing order, each at a sentence boundary; ordinary prose with numbers inside is left
+alone.
+
+Long multi-sentence dictations (over 300 characters) are split into paragraphs by `tinypar`. Short
+utterances stay on one line unless AI cleanup is enabled. An optional **Spoken line commands**
+toggle (Settings, off by default) turns a standalone "New line." or "New paragraph." into a break.
+Strict matching means mentioning the words inside a sentence never changes the text.
+
+## Privacy and security
+
+- Audio, history and settings stay on this machine, under `%APPDATA%\cc.crenel.murmur\`.
+- AI cleanup is opt-in and sends only the transcript text (never audio) to the endpoint you configure.
+- The cleanup API key is encrypted at rest with Windows DPAPI for the current user and decrypted
+  only in memory. Settings files copied to another user or machine cannot decrypt it.
+- The webview runs under a strict Content Security Policy, and the developer test commands exist
+  only in debug builds.
+- `scripts/fetch_models.py` verifies SHA-256 hashes of the default model files.
+- No telemetry, analytics or crash reporting.
+- Paste never destroys non-text clipboard content: if the clipboard holds an image or files, Murmur
+  types the transcript instead. Previous clipboard text is restored only if the clipboard still holds
+  the transcript after insertion.
 
 ## Architecture
 
@@ -137,6 +205,9 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 - **Recognition**: vendored `vendor/tinyasr` (Apache-2.0). One language per session; context biasing
   via `Session::set_context` with the window title/app and dictionary phrases. `tinypar` adds
   paragraph breaks on longer dictations.
+- **Engine safety**: each session runs behind `catch_unwind`, so a panic surfaces as an error and the
+  engine thread keeps accepting push-to-talk. Optional AI cleanup runs on a worker thread with a
+  6 second deadline while the engine keeps draining Esc, overlay close and push-to-talk commands.
 - **Insertion**: save clipboard text → set clipboard → `SendInput` Ctrl+V → restore the previous text
   only if the clipboard still holds the transcript. If the clipboard holds non-text content (images,
   files), the text is typed with `SendInput` instead so the clipboard is never overwritten.
@@ -149,38 +220,81 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
   `models/` (copied from the bundled resources on first run), `murmur.log`.
 - **Tray**: shows the hub; closing the hub hides it instead of quitting.
 
-## Repo layout
+## Repository layout
 
 ```
-ui/                 hub (index.html, styles.css, app.js) + overlay.html
-src-tauri/          Rust app
-  src/lib.rs        Tauri setup, tray, commands, AppState
-  src/engine.rs     mic → tinyasr session → post-process → insert → history
-  src/hotkey.rs     WH_KEYBOARD_LL hook (modifier-only PTT, Esc cancel)
-  src/insert.rs     foreground window info, clipboard paste, unicode typing
-  src/store.rs      SQLite history / dictionary / snippets / stats
-  src/settings.rs   settings model
-  resources/models/ fetched models (gitignored)
-vendor/tinyasr/     tinyasr crate source, pinned (Apache-2.0)
-tools/asr-probe/    CLI probe used to benchmark tinyasr on a WAV
-scripts/            fetch_models.py, import_wispr.py, make_icon.py, cdp.mjs (WebView CDP driver)
-docs/               wispr-flow-teardown.md (RE notes on the app this replaces)
+ui/                      hub (index.html, styles.css, app.js, fonts/) + overlay.html/overlay.js
+src-tauri/               Rust app
+  src/lib.rs             Tauri setup, tray, commands, AppState
+  src/engine.rs          mic → tinyasr session → post-process → insert → history
+  src/hotkey.rs          WH_KEYBOARD_LL hook (modifier-only PTT, Esc cancel)
+  src/insert.rs          foreground window info, clipboard paste, unicode typing
+  src/store.rs           SQLite history / dictionary / snippets / stats
+  src/settings.rs        settings model, per-app styles, DPAPI key protection
+  resources/models/      fetched models (gitignored)
+  capabilities/          Tauri capability allowlist
+vendor/tinyasr/          tinyasr crate source, pinned (Apache-2.0)
+tools/asr-probe/         CLI probe used to benchmark tinyasr on a WAV
+scripts/                 fetch_models.py, import_wispr.py, make_icon.py, cdp.mjs
+docs/                    screenshots/, wispr-flow-teardown.md
+.github/workflows/ci.yml Windows CI: cargo test + node --check
 ```
 
 ## Models
 
 Default: `en-ru-uk.tzf` (38 MB uncompressed), `silero_vad.onnx` (2.2 MB), `tinylid.bin` (4.4 MB),
-`tinypar.tpar` (0.8 MB). Other language packs (`fr-de`, `en-es-it-pt`, `zh`, `ja`, …) can be dropped
+`tinypar.tpar` (0.8 MB). Other language packs (`fr-de`, `en-es-it-pt`, `zh`, `ja`, ...) can be dropped
 into `%APPDATA%\cc.crenel.murmur\models\` and wired in `engine.rs` (one model per session; `tinylid`
 covers 78 languages for detection).
 
-Measured on the dev laptop (8 threads, 4 used): models load in ~0.3 s, 14.5 s of audio transcribes at
-~1.7–2.4× realtime with streaming re-decodes, `finish()` takes ~130–275 ms, and key-release → inserted
-text measured 150 ms end-to-end through the app.
+Measured on the development laptop (8 threads, 4 used): models load in ~0.3 s, 14.5 s of audio
+transcribes at ~1.7–2.4× realtime with streaming re-decodes, `finish()` takes ~130–275 ms, and
+key-release to inserted text measured 150 ms end to end through the app.
 
-Dev helpers (registered as Tauri commands in debug builds only, used for testing): `dev_overlay_preview(mode)` shows the
-pill with canned states, `dev_run_wav(path)` pushes a WAV through the real session pipeline without
-the microphone, `dev_overlay_hide()`.
+## Development
+
+```bash
+npm install
+python scripts/fetch_models.py
+cargo test --manifest-path src-tauri/Cargo.toml   # 21 unit tests
+node --check ui/app.js && node --check ui/overlay.js
+npm run build                                     # release + NSIS installer
+```
+
+CI runs `cargo test` and the JavaScript syntax checks on `windows-latest` for every push and pull
+request. Tests cover formatting rules, Unicode-safe replacement, the auto-learn filters and store
+promotion, clipboard restore decisions, settings and app matching, and DPAPI key round-trips.
+
+Debug builds register a few test helpers that are left out of release builds:
+
+- `dev_overlay_preview(mode)` shows the pill with canned states (listening, done, error).
+- `dev_run_wav(path)` pushes a WAV through the real session pipeline without the microphone.
+- `dev_overlay_hide()` hides the pill.
+
+To regenerate the app icon (in-app white and black waveform mark) run `python scripts/make_icon.py`.
+It rewrites `app-icon.png` and every PNG and ICO under `src-tauri/icons/`.
+
+## Importing your Wispr Flow dictionary
+
+```bash
+python scripts/import_wispr.py     # reads %APPDATA%\Wispr Flow\flow.sqlite -> Murmur dictionary
+```
+
+Copies every live Wispr Flow dictionary entry (phrase plus replacement) into Murmur, skipping
+duplicates. The script reads a copy of the Wispr database, so it works whether or not Wispr Flow is
+running.
+
+## Troubleshooting
+
+- **The hotkey does nothing in one app.** A normal-privilege keyboard hook cannot see input while an
+  administrator-elevated window has focus. Run Murmur elevated if you dictate there.
+- **Ctrl + Win starts Wispr Flow instead of Murmur.** Murmur defaults to Ctrl + Shift. Pick a
+  different combination in Settings if you use both.
+- **The hotkey stops responding after a lock screen or UAC prompt.** Quit Murmur from the tray and
+  launch it again to reset the keyboard hook and modifier state.
+- **AI cleanup is slow.** Murmur waits at most 6 seconds, then inserts the local transcript unchanged.
+- **The pinned taskbar icon shows an old icon after an update.** Unpin and re-pin it, or restart
+  Explorer, to refresh the Windows icon cache.
 
 ## Known limits
 
@@ -189,6 +303,7 @@ the microphone, `dev_overlay_hide()`.
 - One language per session by design; auto-detect picks from en/ru/uk using the first ~1 s of speech.
 - No meeting notetaker, calendar, screen context or cloud sync.
 - Windows only (Win32 hook, SendInput, cpal/WASAPI). The engine is portable; the shell is not.
+- Model files must be fetched separately (`scripts/fetch_models.py`); they are not stored in git.
 
 ## Credits
 
@@ -197,4 +312,6 @@ the microphone, `dev_overlay_hide()`.
 - Tauri v2, cpal, rusqlite, arboard, hound, ureq, windows-rs.
 - UI fonts: Space Grotesk and JetBrains Mono (SIL Open Font License 1.1), bundled under `ui/fonts/`.
 
-License: MIT (see LICENSE). Vendored tinyasr keeps its own Apache-2.0 LICENSE.
+## License
+
+MIT. See [LICENSE](LICENSE). Vendored tinyasr keeps its own Apache-2.0 LICENSE.
