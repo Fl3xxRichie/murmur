@@ -71,10 +71,17 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 4. **Esc** cancels an in-flight dictation, and the pill has a **✕** button that closes it. The overlay
    never takes focus; it hides itself automatically when the session ends (Done after ~1 s, cancelled or
    empty immediately).
+6. **Line breaks**: say "new line" or "new paragraph" and Murmur inserts a line break / blank line at
+   that point. Long multi-sentence dictations (>300 characters) are additionally split into paragraphs
+   automatically by tinypar. Short utterances stay one line unless the optional AI cleanup is enabled.
 5. Tune in the hub:
    - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
    - **Snippets** — spoken trigger → expansion ("my email" → your address).
+   - **Fix a transcript** — click the pencil on any dictation, correct the text and save. With
+     "Learn corrections into Dictionary" ticked, each changed span is stored as a replacement rule
+     (old → new) plus a bias phrase for the corrected wording — the Wispr Flow edit-and-learn
+     behaviour, done locally (word-level diff, nothing uploaded).
    - **Style** — Formal / Casual / Very casual, plus optional AI cleanup via any OpenAI-compatible
      `/chat/completions` endpoint.
    - **Settings** — hotkey, language (auto/en/ru/uk), insert method, overlay size (small/large), clipboard restore, sounds,

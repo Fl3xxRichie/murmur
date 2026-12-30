@@ -34,6 +34,7 @@ async function call(cmd, args) {
 const ICONS = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>',
   stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>',
   copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7"/></svg>',
 };
@@ -131,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.1 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.2 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -194,7 +195,8 @@ function renderFeed() {
       lastDay = day;
     }
     const card = el("article", "dict");
-    card.appendChild(el("div", "dict-text", h.text || h.raw || ""));
+    const shown = h.edited && h.edited.trim() ? h.edited : h.text || h.raw || "";
+    card.appendChild(el("div", "dict-text", shown));
 
     const meta = el("div", "dict-meta");
     meta.appendChild(el("span", "chip", h.app || "unknown"));
@@ -208,13 +210,19 @@ function renderFeed() {
       meta.appendChild(el("span", null, h.lang.toUpperCase()));
     }
 
+    if (h.edited && h.edited.trim()) {
+      meta.appendChild(el("span", "edited-tag", "edited"));
+    }
+
     const actions = el("div", "dict-actions");
     if (h.audio) {
       actions.appendChild(actionBtn("play", "Play audio", () => playAudio(h, actions.firstChild)));
     }
+    actions.appendChild(actionBtn("edit", "Edit transcript", () => startEdit(card, h)));
     actions.appendChild(
       actionBtn("copy", "Copy transcript", async () => {
-        await call("copy_text", { text: h.text || h.raw || "" });
+        const text = h.edited && h.edited.trim() ? h.edited : h.text || h.raw || "";
+        await call("copy_text", { text });
         toast("Copied to clipboard");
       })
     );
@@ -232,6 +240,57 @@ function renderFeed() {
     card.appendChild(meta);
     feed.appendChild(card);
   }
+}
+
+function startEdit(card, h) {
+  if (card.querySelector(".edit-box")) return;
+  const current = h.edited && h.edited.trim() ? h.edited : h.text || h.raw || "";
+  const textDiv = card.querySelector(".dict-text");
+  const meta = card.querySelector(".dict-meta");
+  textDiv.style.display = "none";
+
+  const box = el("div", "edit-box");
+  const ta = el("textarea", "edit-area");
+  ta.value = current;
+  ta.rows = Math.max(2, Math.min(10, Math.ceil(current.length / 70)));
+  const row = el("div", "edit-row");
+  const save = el("button", "btn primary small", "Save");
+  const cancel = el("button", "btn small", "Cancel");
+  const label = el("label", "edit-learn");
+  const cb = el("input");
+  cb.type = "checkbox";
+  cb.checked = true;
+  label.appendChild(cb);
+  label.appendChild(document.createTextNode(" Learn corrections into Dictionary"));
+  row.appendChild(save);
+  row.appendChild(cancel);
+  row.appendChild(el("span", "flexsp"));
+  row.appendChild(label);
+  box.appendChild(ta);
+  box.appendChild(row);
+  card.insertBefore(box, meta);
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+
+  cancel.addEventListener("click", () => {
+    box.remove();
+    textDiv.style.display = "";
+  });
+  save.addEventListener("click", async () => {
+    try {
+      const res = await call("edit_history", { id: h.id, text: ta.value, learn: cb.checked });
+      await refreshHistory();
+      if (res && res.added && res.added.length) {
+        toast(`Saved · learned ${res.added.length}: ${res.added.slice(0, 3).join(", ")}`);
+      } else {
+        toast("Transcript saved");
+      }
+      dictionary = await call("list_dictionary");
+      renderDictionary();
+    } catch (e) {
+      toast("Edit failed: " + e);
+    }
+  });
 }
 
 async function playAudio(h, btn) {

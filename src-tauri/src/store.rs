@@ -21,6 +21,7 @@ pub struct HistoryRow {
     pub duration_ms: i64,
     pub words: i64,
     pub audio: Option<String>,
+    pub edited: String,
 }
 
 #[derive(Serialize, Default, Clone, Debug)]
@@ -74,7 +75,8 @@ impl Store {
                 ms INTEGER DEFAULT 0,
                 duration_ms INTEGER DEFAULT 0,
                 words INTEGER DEFAULT 0,
-                audio TEXT
+                audio TEXT,
+                edited TEXT DEFAULT ''
             );
             CREATE INDEX IF NOT EXISTS idx_history_ts ON history(ts DESC);
             CREATE TABLE IF NOT EXISTS dictionary (
@@ -94,6 +96,8 @@ impl Store {
             "#,
         )
         .map_err(|e| e.to_string())?;
+        // Migrate older databases that predate the edited column.
+        let _ = c.execute_batch("ALTER TABLE history ADD COLUMN edited TEXT DEFAULT '';");
         Ok(Store { db: Mutex::new(c) })
     }
 
@@ -141,18 +145,19 @@ impl Store {
                 duration_ms: r.get(9)?,
                 words: r.get(10)?,
                 audio: r.get(11)?,
+                edited: r.get::<_, Option<String>>(12)?.unwrap_or_default(),
             })
         };
         let rows: Vec<HistoryRow> = if q.is_empty() {
             let mut st = c
-                .prepare("SELECT id,ts,app,title,raw,text,lang,style,ms,duration_ms,words,audio FROM history ORDER BY ts DESC LIMIT 300")
+                .prepare("SELECT id,ts,app,title,raw,text,lang,style,ms,duration_ms,words,audio,edited FROM history ORDER BY ts DESC LIMIT 300")
                 .map_err(|e| e.to_string())?;
             let it = st.query_map([], map).map_err(|e| e.to_string())?;
             it.filter_map(|r| r.ok()).collect()
         } else {
             let pat = format!("%{}%", q);
             let mut st = c
-                .prepare("SELECT id,ts,app,title,raw,text,lang,style,ms,duration_ms,words,audio FROM history WHERE text LIKE ?1 OR raw LIKE ?1 OR app LIKE ?1 OR title LIKE ?1 ORDER BY ts DESC LIMIT 300")
+                .prepare("SELECT id,ts,app,title,raw,text,lang,style,ms,duration_ms,words,audio,edited FROM history WHERE text LIKE ?1 OR edited LIKE ?1 OR raw LIKE ?1 OR app LIKE ?1 OR title LIKE ?1 ORDER BY ts DESC LIMIT 300")
                 .map_err(|e| e.to_string())?;
             let it = st.query_map([&pat], map).map_err(|e| e.to_string())?;
             it.filter_map(|r| r.ok()).collect()
@@ -165,6 +170,38 @@ impl Store {
         c.query_row("SELECT audio FROM history WHERE id = ?1", [id], |r| r.get::<_, Option<String>>(0))
             .ok()
             .flatten()
+    }
+
+    pub fn get_history_row(&self, id: i64) -> Option<HistoryRow> {
+        let c = self.db.lock();
+        c.query_row(
+            "SELECT id,ts,app,title,raw,text,lang,style,ms,duration_ms,words,audio,edited FROM history WHERE id = ?1",
+            [id],
+            |r| {
+                Ok(HistoryRow {
+                    id: r.get(0)?,
+                    ts: r.get(1)?,
+                    app: r.get(2)?,
+                    title: r.get(3)?,
+                    raw: r.get(4)?,
+                    text: r.get(5)?,
+                    lang: r.get(6)?,
+                    style: r.get(7)?,
+                    ms: r.get(8)?,
+                    duration_ms: r.get(9)?,
+                    words: r.get(10)?,
+                    audio: r.get(11)?,
+                    edited: r.get::<_, Option<String>>(12)?.unwrap_or_default(),
+                })
+            },
+        )
+        .ok()
+    }
+
+    pub fn set_history_edited(&self, id: i64, edited: &str) -> Result<(), String> {
+        let c = self.db.lock();
+        c.execute("UPDATE history SET edited = ?1 WHERE id = ?2", params![edited, id]).map_err(|e| e.to_string())?;
+        Ok(())
     }
 
     pub fn delete_history(&self, id: i64) -> Result<(), String> {
@@ -225,6 +262,28 @@ impl Store {
             Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
             Err(_) => vec![],
         }
+    }
+
+    /// Insert a dictionary entry unless the phrase already exists (case-insensitive). Returns true if added.
+    pub fn add_dictionary_if_missing(&self, phrase: &str, replacement: &str) -> Result<bool, String> {
+        let phrase = phrase.trim();
+        let replacement = replacement.trim();
+        if phrase.is_empty() {
+            return Ok(false);
+        }
+        let c = self.db.lock();
+        let exists: i64 = c
+            .query_row("SELECT COUNT(*) FROM dictionary WHERE lower(phrase) = lower(?1)", [phrase], |r| r.get(0))
+            .unwrap_or(0);
+        if exists > 0 {
+            return Ok(false);
+        }
+        c.execute(
+            "INSERT INTO dictionary (phrase, replacement, enabled, created) VALUES (?1,?2,1,?3)",
+            params![phrase, replacement, now_ms()],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(true)
     }
 
     pub fn add_dictionary(&self, phrase: &str, replacement: &str) -> Result<(), String> {

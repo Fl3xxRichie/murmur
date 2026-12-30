@@ -199,6 +199,95 @@ fn dev_run_wav(path: String) {
     engine::send_cmd(engine::EngineCmd::RunWav { path });
 }
 
+#[derive(serde::Serialize)]
+struct EditResult {
+    edited: String,
+    added: Vec<String>,
+}
+
+fn norm_token(t: &str) -> String {
+    t.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()
+}
+
+/// Word-level LCS diff between the inserted transcript and the user's corrected version.
+/// Returns replacement pairs for each changed span: (what was inserted, what it should be).
+fn derive_corrections(before: &str, after: &str) -> Vec<(String, String)> {
+    let a: Vec<&str> = before.split_whitespace().collect();
+    let b: Vec<&str> = after.split_whitespace().collect();
+    let na: Vec<String> = a.iter().map(|t| norm_token(t)).collect();
+    let nb: Vec<String> = b.iter().map(|t| norm_token(t)).collect();
+    let (n, m) = (a.len(), b.len());
+    let mut dp = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            dp[i][j] = if !na[i].is_empty() && na[i] == nb[j] {
+                dp[i + 1][j + 1] + 1
+            } else {
+                dp[i + 1][j].max(dp[i][j + 1])
+            };
+        }
+    }
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let (mut i, mut j) = (0usize, 0usize);
+    let mut old_run: Vec<&str> = Vec::new();
+    let mut new_run: Vec<&str> = Vec::new();
+    let flush = |old_run: &mut Vec<&str>, new_run: &mut Vec<&str>, pairs: &mut Vec<(String, String)>| {
+        if !old_run.is_empty() && !new_run.is_empty() && old_run.len() <= 5 && new_run.len() <= 5 {
+            let old_phrase = old_run.join(" ");
+            let new_phrase = new_run.join(" ");
+            if old_phrase.to_lowercase() != new_phrase.to_lowercase() {
+                pairs.push((old_phrase, new_phrase));
+            }
+        }
+        old_run.clear();
+        new_run.clear();
+    };
+    while i < n || j < m {
+        if i < n && j < m && !na[i].is_empty() && na[i] == nb[j] {
+            flush(&mut old_run, &mut new_run, &mut pairs);
+            i += 1;
+            j += 1;
+        } else if j < m && (i >= n || dp[i][j + 1] >= dp[i + 1][j]) {
+            new_run.push(b[j]);
+            j += 1;
+        } else {
+            old_run.push(a[i]);
+            i += 1;
+        }
+    }
+    flush(&mut old_run, &mut new_run, &mut pairs);
+    pairs
+}
+
+/// Save a corrected transcript. With `learn`, changed spans become dictionary entries
+/// (old phrase -> new phrase) plus a bias phrase for the corrected wording.
+#[tauri::command]
+fn edit_history(app: AppHandle, state: State<AppState>, id: i64, text: String, learn: bool) -> Result<EditResult, String> {
+    let row = state.store.get_history_row(id).ok_or_else(|| "Transcript not found".to_string())?;
+    let before = if row.edited.trim().is_empty() { row.text.clone() } else { row.edited.clone() };
+    let after = text.trim().to_string();
+    state.store.set_history_edited(id, &after)?;
+    let mut added: Vec<String> = Vec::new();
+    if learn && !after.is_empty() {
+        for (old, new) in derive_corrections(&before, &after) {
+            let strip = |t: &str| t.trim().trim_matches(|c: char| !c.is_alphanumeric()).trim().to_string();
+            let (old, new) = (strip(&old), strip(&new));
+            if old.chars().count() < 2 || new.is_empty() {
+                continue;
+            }
+            if state.store.add_dictionary_if_missing(&old, &new)? {
+                added.push(format!("{old} → {new}"));
+            }
+            if new.split_whitespace().count() <= 2 && state.store.add_dictionary_if_missing(&new, "")? {
+                added.push(new.clone());
+            }
+        }
+        engine::send_cmd(engine::EngineCmd::SettingsChanged);
+    }
+    let _ = app.emit("history-changed", serde_json::json!({}));
+    Ok(EditResult { edited: after, added })
+}
+
 #[tauri::command]
 fn dev_overlay_hide(app: AppHandle) {
     if let Some(w) = app.get_webview_window("overlay") {
@@ -238,6 +327,7 @@ pub fn run() {
             dev_overlay_hide,
             dev_run_wav,
             dismiss_overlay,
+            edit_history,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

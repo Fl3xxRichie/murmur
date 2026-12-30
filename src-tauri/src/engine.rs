@@ -747,7 +747,7 @@ fn save_wav(path: &Path, samples: &[f32]) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 
 fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[SnippetEntry]) -> String {
-    let mut t = raw.trim().to_string();
+    let mut t = apply_voice_formatting(raw.trim());
     // Snippets: spoken trigger -> expansion (whole-word, case-insensitive).
     for sn in snippets.iter().filter(|s| s.enabled && !s.trigger.trim().is_empty() && !s.expansion.trim().is_empty()) {
         t = replace_phrase_ci(&t, sn.trigger.trim(), sn.expansion.trim());
@@ -796,6 +796,53 @@ pub fn replace_phrase_ci(text: &str, needle: &str, repl: &str) -> String {
             out.push_str(&text[idx..pos + c.len_utf8()]);
             idx = pos + c.len_utf8();
         }
+    }
+    out.push_str(&text[idx..]);
+    out
+}
+
+/// Spoken formatting commands: "new line" / "next line" -> "\n", "new paragraph" -> "\n\n".
+fn apply_voice_formatting(text: &str) -> String {
+    let mut t = text.to_string();
+    for (trigger, repl) in [("new paragraph", "\n\n"), ("line break", "\n"), ("new line", "\n"), ("next line", "\n")] {
+        t = replace_cmd(&t, trigger, repl);
+    }
+    t
+}
+
+fn replace_cmd(text: &str, trigger: &str, repl: &str) -> String {
+    let lower = text.to_lowercase();
+    let needle = trigger.to_lowercase();
+    let mut out = String::with_capacity(text.len());
+    let mut idx = 0usize;
+    while idx < text.len() {
+        let Some(rel) = lower[idx..].find(&needle) else { break };
+        let pos = idx + rel;
+        let end = pos + needle.len();
+        if prev_is_alnum(text, pos) || next_is_alnum(text, end) {
+            let Some(c) = text[pos..].chars().next() else { break };
+            out.push_str(&text[idx..pos + c.len_utf8()]);
+            idx = pos + c.len_utf8();
+            continue;
+        }
+        out.push_str(&text[idx..pos]);
+        while out.ends_with(' ') || out.ends_with('\t') {
+            out.pop();
+        }
+        let mut after = end;
+        let mut punct_seen = 0;
+        for c in text[after..].chars() {
+            if punct_seen == 0 && matches!(c, '.' | ',' | '!' | '?' | ';' | ':') {
+                punct_seen += 1;
+                after += c.len_utf8();
+            } else if c == ' ' || c == '\t' {
+                after += c.len_utf8();
+            } else {
+                break;
+            }
+        }
+        out.push_str(repl);
+        idx = after;
     }
     out.push_str(&text[idx..]);
     out
