@@ -316,7 +316,7 @@ fn make_session<'m>(
             .iter()
             .filter(|d| d.enabled && !d.phrase.trim().is_empty())
             .map(|d| d.phrase.trim())
-            .take(40)
+            .take(64)
             .collect();
         if !phrases.is_empty() {
             sess.set_context_phrases(&phrases, 3.0);
