@@ -64,7 +64,8 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 
 1. Launch Murmur. It lives in the tray; the hub window shows your dictations.
 2. Hold **Ctrl + Shift** (the default — Ctrl+Win stays free for Wispr Flow; configurable in Settings:
-   Ctrl+Win, Ctrl+Alt, Alt+Shift) and speak.
+   Ctrl+Win, Ctrl+Alt, Alt+Shift) and speak. Insert method defaults to **Paste**; "Type" mode types
+   each character and sends line breaks as Shift+Enter (never a bare Enter, so chat boxes don't submit).
    The pill appears at the bottom of the screen with live text and a waveform.
 3. Release either key. The cleaned text is inserted into the focused window (clipboard paste by
    default, or unicode typing if you prefer).

@@ -9,7 +9,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
-    KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_CONTROL, VK_RETURN, VK_TAB, VK_V,
+    KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_CONTROL, VK_RETURN, VK_SHIFT, VK_TAB, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
@@ -127,8 +127,12 @@ pub fn type_text(text: &str) -> Result<(), String> {
         match ch {
             '\r' => continue,
             '\n' => {
+                // Shift+Enter: inserts a newline in editors and chat boxes without submitting
+                // (a bare Enter would send the message in any send-on-Enter composer).
+                buf.push(key(VK_SHIFT, false));
                 buf.push(key(VK_RETURN, false));
                 buf.push(key(VK_RETURN, true));
+                buf.push(key(VK_SHIFT, true));
             }
             '\t' => {
                 buf.push(key(VK_TAB, false));
