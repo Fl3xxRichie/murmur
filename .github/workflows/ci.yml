@@ -10,6 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - name: Fetch models
+        run: python scripts/fetch_models.py
       - name: Cargo test
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - uses: actions/setup-node@v4
