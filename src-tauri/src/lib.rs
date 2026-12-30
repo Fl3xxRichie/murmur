@@ -166,6 +166,7 @@ fn apply_overlay_exstyle() -> bool {
 }
 
 /// Dev helper: show the overlay with canned content so the pill can be inspected/screenshotted.
+#[cfg(debug_assertions)]
 #[tauri::command]
 fn dev_overlay_preview(app: AppHandle, mode: String, size: Option<String>) {
     let size = size.unwrap_or_else(|| app.state::<AppState>().settings.lock().overlay_size.clone());
@@ -197,6 +198,7 @@ fn dismiss_overlay() {
     engine::send_cmd(engine::EngineCmd::Dismiss);
 }
 
+#[cfg(debug_assertions)]
 #[tauri::command]
 fn dev_run_wav(path: String) {
     engine::send_cmd(engine::EngineCmd::RunWav { path });
@@ -291,6 +293,7 @@ fn edit_history(app: AppHandle, state: State<AppState>, id: i64, text: String, l
     Ok(EditResult { edited: after, added })
 }
 
+#[cfg(debug_assertions)]
 #[tauri::command]
 fn dev_overlay_hide(app: AppHandle) {
     if let Some(w) = app.get_webview_window("overlay") {
@@ -300,38 +303,11 @@ fn dev_overlay_hide(app: AppHandle) {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
         }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![
-            get_settings,
-            save_settings,
-            get_engine_status,
-            get_stats,
-            list_history,
-            delete_history,
-            clear_history,
-            get_audio,
-            list_dictionary,
-            add_dictionary,
-            update_dictionary,
-            delete_dictionary,
-            list_snippets,
-            add_snippet,
-            update_snippet,
-            delete_snippet,
-            copy_text,
-            open_data_dir,
-            hide_main,
-            quit_app,
-            dev_overlay_preview,
-            dev_overlay_hide,
-            dev_run_wav,
-            dismiss_overlay,
-            edit_history,
-        ])
         .setup(|app| {
             let handle = app.handle().clone();
             let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
@@ -371,7 +347,64 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
-        })
+        });
+
+    #[cfg(debug_assertions)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        get_settings,
+        save_settings,
+        get_engine_status,
+        get_stats,
+        list_history,
+        delete_history,
+        clear_history,
+        get_audio,
+        list_dictionary,
+        add_dictionary,
+        update_dictionary,
+        delete_dictionary,
+        list_snippets,
+        add_snippet,
+        update_snippet,
+        delete_snippet,
+        copy_text,
+        open_data_dir,
+        hide_main,
+        quit_app,
+        dev_overlay_preview,
+        dev_overlay_hide,
+        dev_run_wav,
+        dismiss_overlay,
+        edit_history,
+    ]);
+
+    #[cfg(not(debug_assertions))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        get_settings,
+        save_settings,
+        get_engine_status,
+        get_stats,
+        list_history,
+        delete_history,
+        clear_history,
+        get_audio,
+        list_dictionary,
+        add_dictionary,
+        update_dictionary,
+        delete_dictionary,
+        list_snippets,
+        add_snippet,
+        update_snippet,
+        delete_snippet,
+        copy_text,
+        open_data_dir,
+        hide_main,
+        quit_app,
+        dismiss_overlay,
+        edit_history,
+    ]);
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running Murmur");
 }
