@@ -166,7 +166,7 @@
 
       <div class="panel">
         <div class="setting-row">
-          <div><div class="setting-title">Push-to-talk hotkey</div><div class="setting-sub">Hold the two keys together, speak, release. Esc cancels.</div></div>
+          <div><div class="setting-title">Push-to-talk hotkey</div><div class="setting-sub">Hold the two keys together, speak, release. Esc cancels. Default is Ctrl + Shift so it does not collide with Wispr Flow.</div></div>
           <select id="setHotkey" class="select">
             <option value="ctrl+win">Ctrl + Win</option>
             <option value="ctrl+shift">Ctrl + Shift</option>
@@ -193,6 +193,13 @@
       </div>
 
       <div class="panel">
+        <div class="setting-row">
+          <div><div class="setting-title">Overlay size</div><div class="setting-sub">How large the floating dictation pill is while you speak. Click the ✕ on the pill (or press Esc) to dismiss it.</div></div>
+          <div class="segmented" id="setOverlaySize">
+            <button data-value="small">Small</button>
+            <button data-value="large">Large</button>
+          </div>
+        </div>
         <div class="setting-row">
           <div><div class="setting-title">Context awareness</div><div class="setting-sub">Bias recognition with the focused window's title and your dictionary terms.</div></div>
           <label class="switch"><input type="checkbox" id="setContext"><span class="track"></span></label>
@@ -229,7 +236,7 @@
         </div>
       </div>
 
-      <div class="about" id="aboutLine">Murmur 0.1.0 · tinyasr (Apache-2.0) · offline</div>
+      <div class="about" id="aboutLine">Murmur 0.1.1 · tinyasr (Apache-2.0) · offline</div>
     </section>
 
   </main>

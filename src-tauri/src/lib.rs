@@ -100,7 +100,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let quit_i = MenuItem::with_id(app, "quit", "Quit Murmur", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_i, &quit_i])?;
     let mut builder = TrayIconBuilder::new()
-        .tooltip("Murmur — hold Ctrl+Win to dictate")
+        .tooltip("Murmur — hold Ctrl+Shift to dictate")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -127,7 +127,7 @@ fn wide(s: &str) -> Vec<u16> {
 /// Make the overlay window non-activating and click-through at the Win32 level as well.
 fn setup_overlay(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("overlay") {
-        let _ = w.set_ignore_cursor_events(true);
+        let _ = w.set_ignore_cursor_events(false);
         #[allow(unused)]
         {
             let _ = w.set_focusable(false);
@@ -164,27 +164,34 @@ fn apply_overlay_exstyle() -> bool {
 
 /// Dev helper: show the overlay with canned content so the pill can be inspected/screenshotted.
 #[tauri::command]
-fn dev_overlay_preview(app: AppHandle, mode: String) {
-    engine::position_overlay(&app);
+fn dev_overlay_preview(app: AppHandle, mode: String, size: Option<String>) {
+    let size = size.unwrap_or_else(|| app.state::<AppState>().settings.lock().overlay_size.clone());
+    engine::position_overlay_for(&app, &size);
     if let Some(w) = app.get_webview_window("overlay") {
         let _ = w.show();
     }
     match mode.as_str() {
         "listening" => {
-            let _ = app.emit("overlay-state", serde_json::json!({"state":"listening","app":"chrome","lang":"en","hotkey":["Ctrl","Win"]}));
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"listening","app":"chrome","lang":"en","hotkey":["Ctrl","Shift"],"size":size}));
             let _ = app.emit("overlay-level", serde_json::json!({"level":0.62}));
             let _ = app.emit("overlay-text", serde_json::json!({"text":"I also don't think there's a reason why, under the capture page, they should have an Add Capture button."}));
         }
         "done" => {
-            let _ = app.emit("overlay-state", serde_json::json!({"state":"done","text":"Deploy the new build to Acme Cloud and check the Acme panel.","ms":214,"app":"chrome","lang":"en"}));
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"done","text":"Deploy the new build to Acme Cloud and check the Acme panel.","ms":214,"app":"chrome","lang":"en","size":size}));
         }
         "error" => {
-            let _ = app.emit("overlay-state", serde_json::json!({"state":"error","message":"microphone: no input device"}));
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"error","message":"microphone: no input device","size":size}));
         }
         _ => {
             let _ = app.emit("overlay-state", serde_json::json!({"state":"idle"}));
         }
     }
+}
+
+/// Overlay close button: cancels an in-flight session (or just hides the pill when idle).
+#[tauri::command]
+fn dismiss_overlay() {
+    engine::send_cmd(engine::EngineCmd::Dismiss);
 }
 
 #[tauri::command]
@@ -230,6 +237,7 @@ pub fn run() {
             dev_overlay_preview,
             dev_overlay_hide,
             dev_run_wav,
+            dismiss_overlay,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

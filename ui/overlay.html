@@ -69,6 +69,26 @@
     font-size: 9.5px; font-weight: 650; color: var(--muted);
   }
 
+  .xbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; padding: 0; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05);
+    color: var(--muted); font-size: 9.5px; line-height: 1; cursor: pointer;
+  }
+  .xbtn:hover { color: #fff; background: rgba(255, 107, 122, 0.22); border-color: rgba(255, 107, 122, 0.55); }
+
+  body.large .wrap { padding: 20px 24px 28px; }
+  body.large .pill { height: 92px; border-radius: 46px; padding: 0 20px 0 18px; gap: 16px; }
+  body.large .wave { width: 62px; height: 40px; }
+  body.large .topline { height: 22px; font-size: 13px; }
+  body.large .status { font-size: 13px; }
+  body.large .chip { height: 20px; padding: 0 8px; font-size: 11px; }
+  body.large .timer { font-size: 12.5px; }
+  body.large .kbd { height: 20px; padding: 0 7px; font-size: 10.5px; }
+  body.large .xbtn { width: 24px; height: 24px; font-size: 11px; }
+  body.large .text-clip { max-height: 44px; }
+  body.large .text { font-size: 16px; line-height: 22px; }
+
   .text-clip { overflow: hidden; max-height: 36px; }
   .text {
     font-size: 13.5px; line-height: 18px; color: #f1f3f8; white-space: pre-wrap; word-break: break-word;
@@ -95,6 +115,7 @@
         <span class="flexsp"></span>
         <span class="timer" id="timer"></span>
         <span class="kbd" id="escHint">Esc</span>
+        <button class="xbtn" id="closeBtn" title="Close (Esc)" aria-label="Close">✕</button>
       </div>
       <div class="text-clip" id="clip">
         <div class="text placeholder" id="text">Speak now…</div>
@@ -104,6 +125,7 @@
 </div>
 <script>
 const { listen } = window.__TAURI__.event;
+const { invoke } = window.__TAURI__.core;
 const pill = document.getElementById("pill");
 const sdot = document.getElementById("sdot");
 const statusEl = document.getElementById("status");
@@ -125,14 +147,22 @@ let rafHandle = null;
 
 const BAR_PATTERN = [0.55, 0.8, 1.0, 0.8, 0.55];
 const dpr = window.devicePixelRatio || 1;
-canvas.width = 46 * dpr;
-canvas.height = 30 * dpr;
-ctx.scale(dpr, dpr);
+let W = 46, H = 30;
+function setCanvasSize(w, h) {
+  W = w; H = h;
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+setCanvasSize(46, 30);
 
 function drawWave(t) {
-  const w = 46, h = 30;
+  const w = W, h = H;
+  const sc = W / 46;
   ctx.clearRect(0, 0, w, h);
-  const gap = 4.4, bw = 4.6;
+  const gap = 4.4 * sc, bw = 4.6 * sc;
   const total = bars.length * bw + (bars.length - 1) * gap;
   const x0 = (w - total) / 2;
   const grad = ctx.createLinearGradient(0, 2, 0, h - 2);
@@ -194,6 +224,11 @@ function reset() {
 
 function onState(p) {
   if (!p) return;
+  if (p.size) {
+    const large = p.size === "large";
+    document.body.classList.toggle("large", large);
+    setCanvasSize(large ? 62 : 46, large ? 40 : 30);
+  }
   switch (p.state) {
     case "listening":
       state = "listening";
@@ -267,6 +302,10 @@ listen("overlay-level", (e) => {
   // decay when no fresh level arrives
   clearTimeout(window.__lvlT);
   window.__lvlT = setTimeout(() => { targetLevel = 0; }, 260);
+});
+
+document.getElementById("closeBtn").addEventListener("click", () => {
+  invoke("dismiss_overlay");
 });
 
 reset();

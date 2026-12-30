@@ -1,6 +1,6 @@
 # Murmur
 
-Offline dictation for Windows. Hold **Ctrl + Win**, speak, let go — the words appear in whatever
+Offline dictation for Windows. Hold **Ctrl + Shift**, speak, let go — the words appear in whatever
 window has focus. 38 MB speech model, ~120 MB RAM, no account, no cloud, no subscription.
 Built as a faster, private alternative to Wispr Flow, powered by
 [tinyasr](https://github.com/dkaraush/tinyasr) (INT4 Zipformer, Apache-2.0).
@@ -63,18 +63,21 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 ## Using it
 
 1. Launch Murmur. It lives in the tray; the hub window shows your dictations.
-2. Hold **Ctrl + Win** (configurable in Settings: Ctrl+Shift, Ctrl+Alt, Alt+Shift) and speak.
+2. Hold **Ctrl + Shift** (the default — Ctrl+Win stays free for Wispr Flow; configurable in Settings:
+   Ctrl+Win, Ctrl+Alt, Alt+Shift) and speak.
    The pill appears at the bottom of the screen with live text and a waveform.
 3. Release either key. The cleaned text is inserted into the focused window (clipboard paste by
    default, or unicode typing if you prefer).
-4. **Esc** cancels an in-flight dictation. The overlay is click-through and never steals focus.
+4. **Esc** cancels an in-flight dictation, and the pill has a **✕** button that closes it. The overlay
+   never takes focus; it hides itself automatically when the session ends (Done after ~1 s, cancelled or
+   empty immediately).
 5. Tune in the hub:
    - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
    - **Snippets** — spoken trigger → expansion ("my email" → your address).
    - **Style** — Formal / Casual / Very casual, plus optional AI cleanup via any OpenAI-compatible
      `/chat/completions` endpoint.
-   - **Settings** — hotkey, language (auto/en/ru/uk), insert method, clipboard restore, sounds,
+   - **Settings** — hotkey, language (auto/en/ru/uk), insert method, overlay size (small/large), clipboard restore, sounds,
      audio saving, low-CPU mode, launch at login.
 
 ## Architecture
@@ -106,7 +109,8 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 - **Insertion**: save clipboard text → set clipboard → `SendInput` Ctrl+V → restore previous text.
   `insert::wait_modifiers_up` ensures the user has released the hotkey chord first.
 - **Overlay**: a second Tauri window (`overlay.html`), transparent, `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`,
-  click-through, positioned bottom-centre of the monitor under the cursor. Driven by Tauri events
+  non-activating but clickable (✕ dismisses), positioned bottom-centre of the monitor under the cursor,
+  resizable via the Overlay size setting (660×130 small / 860×172 large). Driven by Tauri events
   (`overlay-state`, `overlay-text`, `overlay-level`).
 - **Storage** (`%APPDATA%\cc.crenel.murmur\`): `settings.json`, `history.db` (SQLite/WAL), `audio/*.wav`,
   `models/` (copied from the bundled resources on first run), `murmur.log`.

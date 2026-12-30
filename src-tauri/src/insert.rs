@@ -13,7 +13,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
-    SetForegroundWindow, ShowWindow, SW_SHOWNOACTIVATE,
+    SetForegroundWindow, ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE,
 };
 
 fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
@@ -223,4 +223,17 @@ pub fn show_window_no_activate(title: &str) -> bool {
         }
     }
     false
+}
+
+/// Hide a window by title with the raw Win32 call (tao's cached visibility can skip the hide after
+/// a raw ShowWindow(SW_SHOWNOACTIVATE) show).
+pub fn hide_window(title: &str) {
+    let wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        if let Ok(h) = FindWindowW(PCWSTR::null(), PCWSTR(wide.as_ptr())) {
+            if !h.0.is_null() {
+                let _ = ShowWindow(h, SW_HIDE);
+            }
+        }
+    }
 }

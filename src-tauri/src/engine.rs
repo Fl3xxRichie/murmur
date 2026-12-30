@@ -21,6 +21,8 @@ pub enum EngineCmd {
     SettingsChanged,
     /// Dev: run a WAV file through the live session pipeline as if the mic had captured it.
     RunWav { path: String },
+    /// Close button on the overlay: cancel the session if one is running, hide the pill.
+    Dismiss,
 }
 
 static VIRTUAL_MIC: AtomicBool = AtomicBool::new(false);
@@ -141,7 +143,13 @@ fn engine_main(app: AppHandle, rx: Receiver<EngineCmd>) {
                     crate::log_line("engine: session start");
                     let end = session_run(&app, m, lid_model.as_mut(), &rx);
                     crate::log_line(&format!("engine: session end {end:?}"));
-                    hide_at = schedule_hide(end);
+                    hide_at = match schedule_hide(end) {
+                        Some(t) => Some(t),
+                        None => {
+                            hide_overlay(&app);
+                            None
+                        }
+                    };
                 }
             }
             EngineCmd::RunWav { path } => {
@@ -150,8 +158,18 @@ fn engine_main(app: AppHandle, rx: Receiver<EngineCmd>) {
                     crate::log_line(&format!("engine: dev wav run {path}"));
                     let end = run_wav_session(&app, m, lid_model.as_mut(), &path, &rx);
                     crate::log_line(&format!("engine: session end {end:?}"));
-                    hide_at = schedule_hide(end);
+                    hide_at = match schedule_hide(end) {
+                        Some(t) => Some(t),
+                        None => {
+                            hide_overlay(&app);
+                            None
+                        }
+                    };
                 }
+            }
+            EngineCmd::Dismiss => {
+                hide_at = None;
+                hide_overlay(&app);
             }
             _ => {}
         }
@@ -211,19 +229,27 @@ fn run_wav_session(
         return SessionEnd::Empty;
     };
     VIRTUAL_MIC.store(true, Ordering::SeqCst);
+    let stop = std::sync::Arc::new(AtomicBool::new(false));
+    let stop_feeder = stop.clone();
     let feeder = std::thread::spawn(move || {
         let _ = tx.send(EngineCmd::Audio { samples: Vec::new(), level: 0.0 });
         let _ = tx.send(EngineCmd::PttDown);
         for chunk in pcm.chunks(1600) {
+            if stop_feeder.load(Ordering::SeqCst) {
+                return;
+            }
             let rms = (chunk.iter().map(|v| v * v).sum::<f32>() / chunk.len() as f32).sqrt();
             let level = (rms * 4.0).min(1.0).sqrt();
             let _ = tx.send(EngineCmd::Audio { samples: chunk.to_vec(), level });
             std::thread::sleep(Duration::from_millis(85));
         }
         std::thread::sleep(Duration::from_millis(500));
-        let _ = tx.send(EngineCmd::PttUp);
+        if !stop_feeder.load(Ordering::SeqCst) {
+            let _ = tx.send(EngineCmd::PttUp);
+        }
     });
     let end = session_run(app, models, lid_model, rx);
+    stop.store(true, Ordering::SeqCst);
     let _ = feeder.join();
     VIRTUAL_MIC.store(false, Ordering::SeqCst);
     end
@@ -233,13 +259,27 @@ fn hide_overlay(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("overlay") {
         let _ = w.hide();
     }
+    insert::hide_window("Murmur Overlay");
     let _ = app.emit("overlay-state", json!({"state": "idle"}));
 }
 
+pub(crate) fn overlay_dims(size: &str) -> (f64, f64) {
+    if size == "large" {
+        (860.0, 172.0)
+    } else {
+        (660.0, 130.0)
+    }
+}
+
 pub(crate) fn position_overlay(app: &AppHandle) {
+    let size = app.state::<AppState>().settings.lock().overlay_size.clone();
+    position_overlay_for(app, &size);
+}
+
+pub(crate) fn position_overlay_for(app: &AppHandle, size: &str) {
     let Some(win) = app.get_webview_window("overlay") else { return };
-    let w = 660.0f64;
-    let h = 130.0f64;
+    let (w, h) = overlay_dims(size);
+    let _ = win.set_size(tauri::LogicalSize::new(w, h));
     let mut mon = None;
     if let Ok(pos) = app.cursor_position() {
         if let Ok(Some(m)) = app.monitor_from_point(pos.x, pos.y) {
@@ -252,8 +292,9 @@ pub(crate) fn position_overlay(app: &AppHandle) {
     if let Some(m) = mon {
         let mp = m.position();
         let ms = m.size();
-        let x = mp.x as f64 + (ms.width as f64 - w) / 2.0;
-        let y = mp.y as f64 + ms.height as f64 - h - 60.0;
+        let sf = m.scale_factor();
+        let x = mp.x as f64 + (ms.width as f64 - w * sf) / 2.0;
+        let y = mp.y as f64 + ms.height as f64 - h * sf - 60.0 * sf;
         let _ = win.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
     }
 }
@@ -327,7 +368,8 @@ fn join_seq(committed: &[Word], open: &[Word], tail: &[Word]) -> String {
 
 fn fail(app: &AppHandle, message: String) -> SessionEnd {
     crate::log_line(&format!("session error: {message}"));
-    let _ = app.emit("overlay-state", json!({"state": "error", "message": message}));
+    let size = app.state::<AppState>().settings.lock().overlay_size.clone();
+    let _ = app.emit("overlay-state", json!({"state": "error", "message": message, "size": size}));
     SessionEnd::Error
 }
 
@@ -355,9 +397,10 @@ fn session_run(
     insert::restore_foreground(prev_hwnd);
     crate::log_line(&format!("overlay shown={shown} fg={:?}", insert::foreground_info()));
     let hotkey_keys = settings.hotkey_keys();
+    let overlay_size = settings.overlay_size.clone();
     let _ = app.emit(
         "overlay-state",
-        json!({"state": "listening", "app": app_name, "hotkey": hotkey_keys}),
+        json!({"state": "listening", "app": app_name, "hotkey": hotkey_keys, "size": overlay_size}),
     );
     if settings.sounds {
         crate::beep();
@@ -389,7 +432,7 @@ fn session_run(
         }
     }
     if !lang.is_empty() {
-        let _ = app.emit("overlay-state", json!({"state": "listening", "app": app_name, "lang": lang, "hotkey": hotkey_keys}));
+        let _ = app.emit("overlay-state", json!({"state": "listening", "app": app_name, "lang": lang, "hotkey": hotkey_keys, "size": overlay_size}));
     }
 
     // Start microphone capture (skipped for the dev WAV feeder).
@@ -439,7 +482,7 @@ fn session_run(
                                         session = Some(sess);
                                         let _ = app.emit(
                                             "overlay-state",
-                                            json!({"state": "listening", "app": app_name, "lang": lang, "hotkey": hotkey_keys}),
+                                            json!({"state": "listening", "app": app_name, "lang": lang, "hotkey": hotkey_keys, "size": overlay_size}),
                                         );
                                         let text = join_seq(&committed, &open, &tail);
                                         if !text.is_empty() {
@@ -465,7 +508,7 @@ fn session_run(
                 }
             }
             Ok(EngineCmd::PttUp) => break,
-            Ok(EngineCmd::Cancel) => {
+            Ok(EngineCmd::Cancel) | Ok(EngineCmd::Dismiss) => {
                 cancelled = true;
                 break;
             }
@@ -488,7 +531,7 @@ fn session_run(
         return SessionEnd::Cancelled;
     }
 
-    let _ = app.emit("overlay-state", json!({"state": "transcribing"}));
+    let _ = app.emit("overlay-state", json!({"state": "transcribing", "size": overlay_size}));
 
     // If auto-detect never fired, give it one last try before finishing.
     if session.is_none() {
@@ -529,7 +572,7 @@ fn session_run(
     }
 
     let final_text = post_process(&raw, &settings, &dict, &snippets);
-    let _ = app.emit("overlay-state", json!({"state": "inserting", "text": final_text}));
+    let _ = app.emit("overlay-state", json!({"state": "inserting", "text": final_text, "size": overlay_size}));
 
     let mut insert_err: Option<String> = None;
     crate::log_line(&format!("insert: method={} chars={}", settings.insert_method, final_text.len()));
@@ -577,7 +620,7 @@ fn session_run(
 
     let _ = app.emit(
         "overlay-state",
-        json!({"state": "done", "text": final_text, "ms": ms, "app": app_name, "lang": lang}),
+        json!({"state": "done", "text": final_text, "ms": ms, "app": app_name, "lang": lang, "size": overlay_size}),
     );
     SessionEnd::Done
 }

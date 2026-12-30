@@ -78,14 +78,15 @@ function fmtDuration(ms) {
 }
 
 const HOTKEY_LABELS = {
-  "ctrl+win": "Ctrl + Win",
   "ctrl+shift": "Ctrl + Shift",
+  "ctrl+win": "Ctrl + Win",
   "ctrl+alt": "Ctrl + Alt",
   "alt+shift": "Alt + Shift",
 };
+const DEFAULT_HOTKEY = "ctrl+shift";
 
 function hotkeyKeys() {
-  return (settings.hotkey || "ctrl+win").split("+").map((k) => {
+  return (settings.hotkey || DEFAULT_HOTKEY).split("+").map((k) => {
     if (k === "ctrl") return "Ctrl";
     if (k === "win") return "Win";
     if (k === "shift") return "Shift";
@@ -130,7 +131,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.0 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.1 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -179,7 +180,7 @@ function renderFeed() {
       document.createTextNode(
         $("searchInput").value.trim()
           ? "Try another word or clear the search."
-          : `Hold ${HOTKEY_LABELS[settings ? settings.hotkey : "ctrl+win"] || "Ctrl + Win"} and start talking. Transcripts appear here, on this device.`
+          : `Hold ${HOTKEY_LABELS[settings ? settings.hotkey : DEFAULT_HOTKEY] || "Ctrl + Shift"} and start talking. Transcripts appear here, on this device.`
       )
     );
     feed.appendChild(e);
@@ -442,6 +443,9 @@ function renderSettings() {
   document.querySelectorAll("#setInsert button").forEach((b) => {
     b.classList.toggle("active", b.dataset.value === settings.insert_method);
   });
+  document.querySelectorAll("#setOverlaySize button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.value === (settings.overlay_size || "small"));
+  });
   if (engine && engine.model_dir) {
     $("dataDirSub").textContent = `History, settings and recorded audio live in the app data folder. Models: ${engine.model_dir}`;
   }
@@ -460,6 +464,13 @@ $("setLanguage").addEventListener("change", async () => {
 document.querySelectorAll("#setInsert button").forEach((b) => {
   b.addEventListener("click", async () => {
     settings.insert_method = b.dataset.value;
+    renderSettings();
+    await persist();
+  });
+});
+document.querySelectorAll("#setOverlaySize button").forEach((b) => {
+  b.addEventListener("click", async () => {
+    settings.overlay_size = b.dataset.value;
     renderSettings();
     await persist();
   });

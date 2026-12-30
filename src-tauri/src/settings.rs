@@ -7,6 +7,8 @@ pub const DEFAULT_CLEANUP_PROMPT: &str = "You are a dictation cleanup engine. Fi
 pub struct Settings {
     /// "ctrl+win" | "ctrl+shift" | "ctrl+alt" | "alt+shift"
     pub hotkey: String,
+    /// "small" | "large" overlay pill
+    pub overlay_size: String,
     /// "paste" | "type"
     pub insert_method: String,
     /// "auto" | "en" | "ru" | "uk"
@@ -29,7 +31,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            hotkey: "ctrl+win".into(),
+            hotkey: "ctrl+shift".into(),
+            overlay_size: "small".into(),
             insert_method: "paste".into(),
             language: "auto".into(),
             style: "formal".into(),
@@ -67,7 +70,8 @@ impl Settings {
             "ctrl+shift" => vec!["Ctrl", "Shift"],
             "ctrl+alt" => vec!["Ctrl", "Alt"],
             "alt+shift" => vec!["Alt", "Shift"],
-            _ => vec!["Ctrl", "Win"],
+            "ctrl+win" => vec!["Ctrl", "Win"],
+            _ => vec!["Ctrl", "Shift"],
         }
     }
 }
