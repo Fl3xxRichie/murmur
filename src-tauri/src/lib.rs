@@ -100,7 +100,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let quit_i = MenuItem::with_id(app, "quit", "Quit Murmur", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_i, &quit_i])?;
     let mut builder = TrayIconBuilder::new()
-        .tooltip("Murmur — hold Ctrl+Shift to dictate")
+        .tooltip("Murmur: hold Ctrl+Shift to dictate")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {

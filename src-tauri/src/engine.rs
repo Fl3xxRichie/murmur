@@ -355,7 +355,7 @@ fn make_session<'m>(
             sess.set_context_phrases(&phrases, 3.0);
         } else {
             // No dictionary yet: fall back to auto-extracted rare words from the focused window.
-            let ctx_text = format!("{} — {}", title.trim(), app_name.trim());
+            let ctx_text = format!("{} - {}", title.trim(), app_name.trim());
             if !title.trim().is_empty() || !app_name.trim().is_empty() {
                 sess.set_context(&[(&ctx_text, 1.0)], 0.0);
             }
@@ -509,7 +509,7 @@ fn session_run(
                             .and_then(|lm| lm.detect(&buffer, &["en", "ru", "uk"]));
                         // LID confidence on real mic audio can stay low for a long time (measured: p=0.03 at 3 s,
                         // 0.19 at 20 s for plain English). Waiting for p>=0.5 meant the streaming session never
-                        // started and the whole recording was pushed at release — a 60 s dictation then took 18 s
+                        // started and the whole recording was pushed at release; a 60 s dictation then took 18 s
                         // to appear. Accept the top-1 language once 4 s of audio exist (or p is confident earlier).
                         let long_enough = buffer.len() >= 16000 * 4;
                         let pick: Option<String> = match chosen {

@@ -1,4 +1,4 @@
-/* Murmur hub – vanilla JS over the Tauri global API */
+/* Murmur hub - vanilla JS over the Tauri global API */
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
@@ -30,7 +30,7 @@ async function call(cmd, args) {
 }
 
 // ------------------------------- svg icons -------------------------------
-// Static inline SVG only — all transcript/user text is inserted with textContent.
+// Static inline SVG only. All transcript/user text is inserted with textContent.
 const ICONS = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>',
   stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>',
@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.13 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.14 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -369,7 +369,7 @@ function renderList(containerId, items, kind) {
       sub.appendChild(el("span", "arrow", "→"));
       sub.appendChild(document.createTextNode(text));
     } else {
-      sub.textContent = kind === "dict" ? "Recognition only — no replacement" : "No expansion set";
+      sub.textContent = kind === "dict" ? "Recognition only (no replacement)" : "No expansion set";
     }
     main.appendChild(sub);
     row.appendChild(main);
@@ -749,7 +749,7 @@ async function init() {
 
   await listen("history-changed", () => { refreshHistory(); });
   await listen("engine-ready", (e) => { engine = e.payload; renderEngine(); renderSettings(); });
-  await listen("engine-error", (e) => { engine = { ready: false, error: e.payload, langs: [], model_dir: engine ? engine.model_dir : "" }; renderEngine(); toast("Engine error — see Settings"); });
+  await listen("engine-error", (e) => { engine = { ready: false, error: e.payload, langs: [], model_dir: engine ? engine.model_dir : "" }; renderEngine(); toast("Engine error. See Settings"); });
 
   if (!engine || (!engine.ready && !engine.error)) {
     const poll = setInterval(async () => {

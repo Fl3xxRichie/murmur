@@ -1,6 +1,6 @@
 # Murmur
 
-Offline dictation for Windows. Hold **Ctrl + Shift**, speak, let go — the words appear in whatever
+Offline dictation for Windows. Hold **Ctrl + Shift**, speak, let go: the words appear in whatever
 window has focus. 38 MB speech model, ~120 MB RAM, no account, no cloud, no subscription.
 Built as a faster, private alternative to Wispr Flow, powered by
 [tinyasr](https://github.com/dkaraush/tinyasr) (INT4 Zipformer, Apache-2.0).
@@ -11,7 +11,7 @@ Built as a faster, private alternative to Wispr Flow, powered by
   averaged 770–1700 ms end-to-end for the same user).
 - **Local**: audio never leaves the machine. History is a local SQLite file; recordings are WAVs in the
   app data folder.
-- **Context aware**: dictionary phrases bias tinyasr's shallow-fusion decoder (score 3.0 — the value
+- **Context aware**: dictionary phrases bias tinyasr's shallow-fusion decoder (score 3.0: the value
   that rescued Acme/Acme Cloud without hotword loops; 4.0+ hallucinated repeats in testing). Without
   dictionary entries it falls back to auto-extracted rare words from the focused window title.
 - **Multilingual**: ships `en-ru-uk` + `tinylid` for auto language detection.
@@ -48,7 +48,7 @@ python scripts/fetch_models.py      # ~40 MB: en-ru-uk.tzf, silero_vad.onnx, tin
 npm run build                       # npx tauri build -> NSIS installer
 ```
 
-Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.13_x64-setup.exe`.
+Installer output: `src-tauri/target/release/bundle/nsis/Murmur_0.1.14_x64-setup.exe`.
 For iteration: `npm run dev` (debug build; the model runs unoptimised, use release for real use).
 
 `fetch_models.py` verifies the SHA-256 of the four default model files (and refuses to keep a
@@ -66,7 +66,7 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
 ## Using it
 
 1. Launch Murmur. It lives in the tray; the hub window shows your dictations.
-2. Hold **Ctrl + Shift** (the default — Ctrl+Win stays free for Wispr Flow; configurable in Settings:
+2. Hold **Ctrl + Shift** (the default: Ctrl+Win stays free for Wispr Flow; configurable in Settings:
    Ctrl+Win, Ctrl+Alt, Alt+Shift) and speak. Insert method defaults to **Paste**; "Type" mode types
    each character and sends line breaks as Shift+Enter (never a bare Enter, so chat boxes don't submit).
    The pill appears at the bottom of the screen with live text and a waveform.
@@ -78,37 +78,37 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
    never takes focus; it hides itself automatically when the session ends (Done after ~1 s, cancelled or
    empty immediately).
 5. **Lists**: speaking an enumeration ("One, … Two, … Number three …" or "First, … Second, …") is
-   formatted as a numbered list automatically — deterministic rule, no LLM (needs two or more markers in
+   formatted as a numbered list automatically by a deterministic rule, no LLM involved (it needs two or more markers in
    order, each at a sentence boundary; ordinary prose with numbers inside is left alone).
 6. **Line breaks**: long multi-sentence dictations (>300 characters) are split into paragraphs
    automatically by tinypar (content-based, like Wispr Flow's formatter). Short utterances stay one
    line unless the optional AI cleanup is enabled. An optional **Spoken line commands** toggle
    (Settings, off by default) lets you say "New line." / "New paragraph." as its own sentence to force
-   a break — strict matching, so mentioning the words inside a sentence never changes the text.
+   a break. Strict matching means mentioning the words inside a sentence never changes the text.
 7. Tune in the hub:
-   - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
+   - **Dictionary**: phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
-   - **Snippets** — spoken trigger → expansion ("my email" → your address).
-   - **Per-app styles (groups)** — Style page tabs: Everything else / Personal messages / Work messages /
+   - **Snippets**: spoken trigger → expansion ("my email" → your address).
+   - **Per-app styles (groups)**: Style page tabs: Everything else / Personal messages / Work messages /
      Email / Other. Pick a tab, add apps from the picker (WhatsApp, Telegram, Discord, Instagram, Messenger,
-     Slack, Teams, Gmail, Outlook, X, LinkedIn, Notion, ChatGPT, Claude, Gemini — or any custom app/title),
+     Slack, Teams, Gmail, Outlook, X, LinkedIn, Notion, ChatGPT, Claude, Gemini, or any custom app/title),
      then choose the style for that group. Matching is on program name or window title, case-insensitive.
-   - **Auto-learn** — when AI cleanup turns a repeated mishearing into the right word (twice), the pair is
+   - **Auto-learn**: when AI cleanup turns a repeated mishearing into the right word (twice), the pair is
      promoted into the Dictionary automatically as a replacement rule + bias phrase (LLM-cleaned vs
      pre-cleanup word diff, same-length substitutions only; off by default, toggle in Settings).
-   - **AI cleanup** — optional formatting pass (Settings → Style): any OpenAI-compatible endpoint,
+   - **AI cleanup**: optional formatting pass (Settings → Style): any OpenAI-compatible endpoint,
      e.g. Ollama Cloud `https://ollama.com/v1` with `deepseek-v4.1-flash:1214` and reasoning effort
      `none` (~1.7 s). Rewrites punctuation/structure: spoken enumerations become numbered lists, topic
      changes become paragraphs. Off by default; runs after the local models. The request runs off the
-     engine thread with a 6 s deadline — if the endpoint is slow or down, the local text is inserted
+     engine thread with a 6 s deadline. If the endpoint is slow or down, the local text is inserted
      unchanged and dictation stays responsive.
-   - **Fix a transcript** — click the pencil on any dictation, correct the text and save. With
+   - **Fix a transcript**: click the pencil on any dictation, correct the text and save. With
      "Learn corrections into Dictionary" ticked, each changed span is stored as a replacement rule
-     (old → new) plus a bias phrase for the corrected wording — the Wispr Flow edit-and-learn
+     (old → new) plus a bias phrase for the corrected wording, the Wispr Flow edit-and-learn
      behaviour, done locally (word-level diff, nothing uploaded).
-   - **Style** — Formal / Casual / Very casual, plus optional AI cleanup via any OpenAI-compatible
+   - **Style**: Formal / Casual / Very casual, plus optional AI cleanup via any OpenAI-compatible
      `/chat/completions` endpoint.
-   - **Settings** — hotkey, language (auto/en/ru/uk), insert method, overlay size (small/large), clipboard restore, sounds,
+   - **Settings**: hotkey, language (auto/en/ru/uk), insert method, overlay size (small/large), clipboard restore, sounds,
      audio saving, low-CPU mode, launch at login.
 
 ## Architecture
@@ -192,7 +192,7 @@ the microphone, `dev_overlay_hide()`.
 
 ## Credits
 
-- [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush — Apache-2.0; models trained on YODAS v3
+- [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush (Apache-2.0); models trained on YODAS v3
   (CC BY 3.0), Silero VAD (MIT).
 - Tauri v2, cpal, rusqlite, arboard, hound, ureq, windows-rs.
 - UI fonts: Space Grotesk and JetBrains Mono (SIL Open Font License 1.1), bundled under `ui/fonts/`.

@@ -22,7 +22,7 @@
       </svg>
       <span class="brand-text">
         <span class="brand-name">Murmur<span class="brand-tag">Local</span></span>
-        <span class="brand-sub">v0.1.13 / Offline voice</span>
+        <span class="brand-sub">v0.1.14 / Offline voice</span>
       </span>
     </div>
 
@@ -111,7 +111,7 @@
       <header class="page-head">
         <div>
           <h1>Snippets</h1>
-          <p class="sub">Say the trigger, get the expansion. Whole-phrase match, case-insensitive — “my email” becomes whatever you set.</p>
+          <p class="sub">Say the trigger, get the expansion. Whole-phrase match, case-insensitive: “my email” becomes whatever you set.</p>
         </div>
       </header>
       <form class="add-row" id="snipForm" autocomplete="off">
@@ -180,7 +180,7 @@
           <label class="field"><span>Base URL</span><input id="setCleanupBase" type="text" spellcheck="false" placeholder="https://api.openai.com/v1"></label>
           <label class="field"><span>API key</span><input id="setCleanupKey" type="password" spellcheck="false" placeholder="sk-…"></label>
           <label class="field"><span>Model</span><input id="setCleanupModel" type="text" spellcheck="false" placeholder="gpt-4o-mini"></label>
-          <label class="field"><span>Reasoning effort</span><input id="setCleanupReasoning" type="text" spellcheck="false" placeholder="none — empty = provider default"></label>
+          <label class="field"><span>Reasoning effort</span><input id="setCleanupReasoning" type="text" spellcheck="false" placeholder="none (empty = provider default)"></label>
           <label class="field wide"><span>System prompt</span><textarea id="setCleanupPrompt" rows="3" spellcheck="false"></textarea></label>
         </div>
       </div>
@@ -256,7 +256,7 @@
           <label class="switch"><input type="checkbox" id="setSounds"><span class="track"></span></label>
         </div>
         <div class="setting-row">
-          <div><div class="setting-title">Spoken line commands</div><div class="setting-sub">Say “New line.” or “New paragraph.” as its own sentence to force a break. Off by default — plain mentions of those words stay as normal text.</div></div>
+          <div><div class="setting-title">Spoken line commands</div><div class="setting-sub">Say “New line.” or “New paragraph.” as its own sentence to force a break. Off by default; plain mentions of those words stay as normal text.</div></div>
           <label class="switch"><input type="checkbox" id="setVoiceCommands"><span class="track"></span></label>
         </div>
         <div class="setting-row">
@@ -287,7 +287,7 @@
         </div>
       </div>
 
-      <div class="about" id="aboutLine">Murmur 0.1.13 · tinyasr (Apache-2.0) · offline</div>
+      <div class="about" id="aboutLine">Murmur 0.1.14 · tinyasr (Apache-2.0) · offline</div>
     </section>
 
   </main>
