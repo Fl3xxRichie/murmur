@@ -120,6 +120,18 @@
         </div>
       </header>
 
+      <div class="panel sg-panel">
+        <div class="sg-tabs" id="sgTabs">
+          <button class="sg-tab active" data-group="global">Everything else</button>
+          <button class="sg-tab" data-group="personal">Personal messages</button>
+          <button class="sg-tab" data-group="work">Work messages</button>
+          <button class="sg-tab" data-group="email">Email</button>
+          <button class="sg-tab" data-group="other">Other</button>
+        </div>
+        <div class="sg-desc" id="sgDesc">Applies to every app that has no group of its own.</div>
+        <div class="sg-apps" id="sgApps"></div>
+      </div>
+
       <div class="style-grid" id="styleGrid">
         <button class="style-card" data-style="formal">
           <div class="style-top"><span class="style-name">Formal</span><span class="style-check"></span></div>
@@ -136,17 +148,6 @@
           <div class="style-cap">No caps + less punctuation</div>
           <div class="style-sample">“hey are you free for lunch tomorrow? let's do 12 if that works for you”</div>
         </button>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <div class="panel-title">Per-app styles</div>
-            <div class="panel-sub">Use a different style when a specific program (or window title) is focused. Matches the program name or window title, case-insensitive; first match wins; everything else uses the style above.</div>
-          </div>
-          <button class="btn" id="btnAddAppStyle">Add app</button>
-        </div>
-        <div class="app-style-list" id="appStyleList"></div>
       </div>
 
       <div class="panel">
@@ -256,7 +257,7 @@
         </div>
       </div>
 
-      <div class="about" id="aboutLine">Murmur 0.1.8 · tinyasr (Apache-2.0) · offline</div>
+      <div class="about" id="aboutLine">Murmur 0.1.9 · tinyasr (Apache-2.0) · offline</div>
     </section>
 
   </main>

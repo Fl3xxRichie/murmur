@@ -1238,7 +1238,7 @@ mod tests {
 #[cfg(test)]
 mod learn_tests {
     use super::*;
-    use crate::settings::AppStyle;
+    use crate::settings::StyleGroup;
 
     #[test]
     fn learn_pairs_filters() {
@@ -1264,15 +1264,17 @@ mod learn_tests {
     }
 
     #[test]
-    fn style_for_matches_app_and_title() {
+    fn style_for_matches_groups() {
         let mut st = Settings::default();
         st.style = "formal".into();
-        st.app_styles = vec![
-            AppStyle { app: "telegram".into(), style: "very_casual".into() },
-            AppStyle { app: "gmail".into(), style: "casual".into() },
+        st.style_groups = vec![
+            StyleGroup { id: "personal".into(), apps: vec!["telegram".into()], style: "very_casual".into() },
+            StyleGroup { id: "email".into(), apps: vec!["gmail".into()], style: "casual".into() },
+            StyleGroup { id: "other".into(), apps: vec!["Notepad".into()], style: "casual".into() },
         ];
         assert_eq!(st.style_for("Telegram", "Telegram"), "very_casual");
         assert_eq!(st.style_for("chrome", "Inbox - Gmail"), "casual");
-        assert_eq!(st.style_for("notepad", "notes.txt"), "formal");
+        assert_eq!(st.style_for("notepad", "notes.txt"), "casual");
+        assert_eq!(st.style_for("explorer", "Downloads"), "formal");
     }
 }

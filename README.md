@@ -84,9 +84,10 @@ duplicates. The script reads a copy of the Wispr DB, so it works whether or not 
    - **Dictionary** — phrases bias the recognizer; optional replacement rewrites the text after
      transcription. Use it for names, products, email addresses.
    - **Snippets** — spoken trigger → expansion ("my email" → your address).
-   - **Per-app styles** — Style page → Per-app styles: match a program or window title (e.g. Telegram →
-     Very casual, Gmail → Casual) and Murmur uses that style only when that window has focus; everything
-     else keeps the main style.
+   - **Per-app styles (groups)** — Style page tabs: Everything else / Personal messages / Work messages /
+     Email / Other. Pick a tab, add apps from the picker (WhatsApp, Telegram, Discord, Instagram, Messenger,
+     Slack, Teams, Gmail, Outlook, X, LinkedIn, Notion, ChatGPT, Claude, Gemini — or any custom app/title),
+     then choose the style for that group. Matching is on program name or window title, case-insensitive.
    - **Auto-learn** — when AI cleanup turns a repeated mishearing into the right word (twice), the pair is
      promoted into the Dictionary automatically as a replacement rule + bias phrase (raw vs cleaned word diff,
      same-length substitutions only; toggle in Settings, on by default).

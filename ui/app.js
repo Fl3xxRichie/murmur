@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.8 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.9 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -452,10 +452,151 @@ $("snipForm").addEventListener("submit", async (ev) => {
 });
 
 // ------------------------------- style page -------------------------------
-function renderStyle() {
-  document.querySelectorAll(".style-card").forEach((c) => {
-    c.classList.toggle("selected", c.dataset.style === settings.style);
+const APPS = {
+  whatsapp: { name: "WhatsApp", color: "#25d366", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"/><path d="M9 8.8c.2 2.2.9 3.7 2.2 5 1.2 1.2 2.8 1.8 4.6 2 .4 0 .8-.3.9-.7l.2-1-2.3-1-.8.8c-1-.5-1.8-1.3-2.3-2.3l.8-.8-1-2.3-1 .2c-.5.1-.8.5-.8.9z"/></svg>' },
+  telegram: { name: "Telegram", color: "#2aabee", svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M20.6 4.3 3.6 10.9c-.8.3-.8 1.4 0 1.7l4 1.3 1.5 4.7c.2.7 1.1.9 1.6.4l2.2-2.2 4.1 3c.6.4 1.4.1 1.6-.6l3-13.5c.2-.9-.7-1.6-1-1.4zM9.6 13.6l8.1-5.6-6.6 6.8-.3 3-1.2-4.2z"/></svg>' },
+  discord: { name: "Discord", color: "#5865f2", svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M8.6 5.6a13 13 0 0 1 6.8 0c1.7.3 3.2.9 4 1.4 1 1.7 1.7 4 2 6.6-.9 1.6-2.3 3-4 3.8l-.9-1.6c.5-.2 1-.5 1.4-.9-2 1.1-4.5 1.1-6.5 0 .4.4.9.7 1.4.9l-.9 1.6c-1.7-.8-3.1-2.2-4-3.8.3-2.6 1-4.9 2-6.6.8-.5 2.3-1.1 4-1.4zM9.5 12.6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm5 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>' },
+  instagram: { name: "Instagram", color: "#c13584", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r="0.6" fill="#fff"/></svg>' },
+  messenger: { name: "Messenger", color: "#0084ff", svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 4c-4.6 0-8 3.2-8 7.2 0 2.3 1.2 4.3 3 5.7v2.9l2.7-1.5c.7.2 1.5.3 2.3.3 4.6 0 8-3.2 8-7.2S16.6 4 12 4zm-2.4 8.6-2.2-1.4 4.6-3.4-1 4z"/></svg>' },
+  slack: { name: "Slack", color: "#4a154b", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M9 5v14M15 5v14M5 9h14M5 15h14"/></svg>' },
+  teams: { name: "Teams", color: "#5059c9", svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M4 6h9v3.2H9.6V18H7.4V9.2H4z"/><circle cx="16.5" cy="8" r="2.2"/><path d="M12.8 11.2h7.2v4.4c0 1.6-1.2 2.6-2.7 2.6-1.4 0-2.4-.7-2.7-1.9h-1.8z"/></svg>' },
+  gmail: { name: "Gmail", color: "#ea4335", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M4.5 7.5 12 13l7.5-5.5"/></svg>' },
+  outlook: { name: "Outlook", color: "#0f6cbd", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2.5"/><path d="M8 9.5 12 13l4-3.5"/></svg>' },
+  x: { name: "X", color: "#111827", svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M5 5h3.6l4 5.5L17 5h2l-5.4 6.4L19.5 19h-3.6l-4.2-5.8L6.8 19H4.8l5.7-6.8z"/></svg>' },
+  linkedin: { name: "LinkedIn", color: "#0a66c2", svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M6.5 9.5h2.6V18H6.5zM7.8 5.6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM11 9.5h2.5v1.2c.5-.8 1.4-1.4 2.6-1.4 2 0 3 1.3 3 3.6V18h-2.6v-4.6c0-1.1-.4-1.8-1.4-1.8-1 0-1.6.7-1.6 1.8V18H11z"/></svg>' },
+  notion: { name: "Notion", color: "#37352f", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2.4"/><path d="M9 16V8l6 8V8"/></svg>' },
+  chatgpt: { name: "ChatGPT", color: "#10a37f", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"><path d="M12 4.5 18.5 8.2v7.6L12 19.5 5.5 15.8V8.2z"/><path d="M12 4.5v15M5.5 8.2l13 7.6M18.5 8.2 5.5 15.8"/></svg>' },
+  claude: { name: "Claude", color: "#d97757", svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7"/></svg>' },
+  gemini: { name: "Gemini", color: "#4285f4", svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3c.8 4.8 3.2 7.2 9 9-5.8 1.8-8.2 4.2-9 9-.8-4.8-3.2-7.2-9-9 5.8-1.8 8.2-4.2 9-9z"/></svg>' },
+};
+const SG_IDS = ["personal", "work", "email", "other"];
+const SG_LABEL = { global: "Everything else", personal: "Personal messages", work: "Work messages", email: "Email", other: "Other" };
+const SG_DESC = {
+  global: "Applies to every app that has no group of its own.",
+  personal: "This style applies in personal messengers.",
+  work: "This style applies in work apps.",
+  email: "This style applies in email apps.",
+  other: "This style applies in the apps you add here.",
+};
+let sgActive = "global";
+let sgPickerOpen = false;
+
+function sgEnsureGroups() {
+  if (!Array.isArray(settings.style_groups) || !settings.style_groups.length) {
+    settings.style_groups = [
+      { id: "personal", apps: [], style: "casual" },
+      { id: "work", apps: [], style: "formal" },
+      { id: "email", apps: [], style: "formal" },
+      { id: "other", apps: [], style: "formal" },
+    ];
+  }
+  for (const id of SG_IDS) {
+    if (!settings.style_groups.some((g) => g.id === id)) {
+      settings.style_groups.push({ id, apps: [], style: "formal" });
+    }
+  }
+}
+function sgGroup() {
+  sgEnsureGroups();
+  return settings.style_groups.find((g) => g.id === sgActive) || null;
+}
+function activeStyleValue() {
+  if (sgActive === "global") return settings.style;
+  const g = sgGroup();
+  return g ? g.style : settings.style;
+}
+function appTile(id, cls) {
+  const meta = APPS[id];
+  if (meta) {
+    return `<span class="${cls} app-tile" style="background:${meta.color}">${meta.svg}</span>`;
+  }
+  return `<span class="${cls} app-tile app-tile-custom">${(id || "?").slice(0, 1).toUpperCase()}</span>`;
+}
+function renderSgApps() {
+  const box = $("sgApps");
+  if (sgActive === "global") {
+    box.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+  box.style.display = "flex";
+  const g = sgGroup();
+  box.innerHTML = "";
+  (g.apps || []).forEach((id, idx) => {
+    const chip = el("div", "sg-chip");
+    chip.innerHTML = appTile(id, "sg-tile");
+    chip.appendChild(el("span", "sg-chip-name", APPS[id] ? APPS[id].name : id));
+    const x = el("button", "sg-chip-x", "\u00d7");
+    x.title = "Remove from this group";
+    x.addEventListener("click", async () => {
+      g.apps.splice(idx, 1);
+      renderStyle();
+      await persist();
+    });
+    chip.appendChild(x);
+    box.appendChild(chip);
   });
+  const add = el("button", "sg-add", "+");
+  add.id = "btnSgAdd";
+  add.title = "Add an app to this group";
+  add.addEventListener("click", () => {
+    sgPickerOpen = !sgPickerOpen;
+    renderStyle();
+  });
+  box.appendChild(add);
+  if (sgPickerOpen) {
+    const picker = el("div", "sg-picker");
+    Object.keys(APPS)
+      .filter((id) => !(g.apps || []).includes(id))
+      .forEach((id) => {
+        const b = el("button", "sg-app-btn");
+        b.innerHTML = appTile(id, "sg-tile") + `<span>${APPS[id].name}</span>`;
+        b.addEventListener("click", async () => {
+          g.apps.push(id);
+          sgPickerOpen = false;
+          renderStyle();
+          await persist();
+        });
+        picker.appendChild(b);
+      });
+    const customRow = el("div", "sg-custom-row");
+    const inp = el("input", "sg-custom-input");
+    inp.type = "text";
+    inp.placeholder = "Other app name or window title\u2026";
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        ok.click();
+      }
+    });
+    const ok = el("button", "btn small", "Add");
+    ok.addEventListener("click", async () => {
+      const name = inp.value.trim();
+      if (!name) return;
+      const id = name.toLowerCase();
+      if (!(g.apps || []).includes(id)) g.apps.push(id);
+      sgPickerOpen = false;
+      renderStyle();
+      await persist();
+    });
+    customRow.appendChild(inp);
+    customRow.appendChild(ok);
+    picker.appendChild(customRow);
+    box.appendChild(picker);
+  }
+}
+
+function renderStyle() {
+  sgEnsureGroups();
+  if (sgActive !== "global" && !SG_IDS.includes(sgActive)) sgActive = "global";
+  document.querySelectorAll(".sg-tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.group === sgActive);
+  });
+  $("sgDesc").textContent = SG_DESC[sgActive] || SG_DESC.global;
+  document.querySelectorAll(".style-card").forEach((c) => {
+    c.classList.toggle("selected", c.dataset.style === activeStyleValue());
+  });
+  renderSgApps();
   $("setCleanupEnabled").checked = !!settings.cleanup_enabled;
   $("cleanupFields").classList.toggle("disabled", !settings.cleanup_enabled);
   $("setCleanupBase").value = settings.cleanup_base_url || "";
@@ -465,12 +606,27 @@ function renderStyle() {
   $("setCleanupReasoning").value = settings.cleanup_reasoning_effort || "";
 }
 
+document.querySelectorAll(".sg-tab").forEach((t) => {
+  t.addEventListener("click", () => {
+    sgActive = t.dataset.group;
+    sgPickerOpen = false;
+    renderStyle();
+  });
+});
+
 document.querySelectorAll(".style-card").forEach((c) => {
   c.addEventListener("click", async () => {
-    settings.style = c.dataset.style;
+    const style = c.dataset.style;
+    const name = c.querySelector(".style-name").textContent;
+    if (sgActive === "global") {
+      settings.style = style;
+      toast(`Style set to ${name}`);
+    } else {
+      sgGroup().style = style;
+      toast(`${SG_LABEL[sgActive]} \u2192 ${name}`);
+    }
     renderStyle();
     await persist();
-    toast(`Style set to ${c.querySelector(".style-name").textContent}`);
   });
 });
 
@@ -512,62 +668,7 @@ function renderSettings() {
   if (engine && engine.model_dir) {
     $("dataDirSub").textContent = `History, settings and recorded audio live in the app data folder. Models: ${engine.model_dir}`;
   }
-  renderAppStyles();
 }
-
-// --------------------------- per-app styles ---------------------------
-function renderAppStyles() {
-  const list = $("appStyleList");
-  if (!list) return;
-  list.innerHTML = "";
-  const rules = settings.app_styles || [];
-  if (!rules.length) {
-    list.appendChild(el("div", "empty-hint", "No per-app styles yet — everything uses the style above."));
-  }
-  rules.forEach((rule, idx) => {
-    const row = el("div", "app-style-row");
-    const inp = el("input", "app-style-app");
-    inp.type = "text";
-    inp.spellcheck = false;
-    inp.placeholder = "App or window title, e.g. Telegram, Gmail, Slack";
-    inp.value = rule.app || "";
-    inp.addEventListener("change", async () => {
-      settings.app_styles[idx].app = inp.value.trim();
-      await persist();
-    });
-    const sel = el("select", "select app-style-select");
-    for (const [v, label] of [["formal", "Formal"], ["casual", "Casual"], ["very_casual", "Very casual"]]) {
-      const o = el("option");
-      o.value = v;
-      o.textContent = label;
-      sel.appendChild(o);
-    }
-    sel.value = rule.style || "formal";
-    sel.addEventListener("change", async () => {
-      settings.app_styles[idx].style = sel.value;
-      await persist();
-    });
-    const del = el("button", "icon-btn danger");
-    del.title = "Remove rule";
-    del.innerHTML = ICONS.trash;
-    del.addEventListener("click", async () => {
-      settings.app_styles.splice(idx, 1);
-      renderAppStyles();
-      await persist();
-    });
-    row.appendChild(inp);
-    row.appendChild(sel);
-    row.appendChild(del);
-    list.appendChild(row);
-  });
-}
-
-$("btnAddAppStyle").addEventListener("click", async () => {
-  settings.app_styles = settings.app_styles || [];
-  settings.app_styles.push({ app: "", style: "formal" });
-  renderAppStyles();
-  await persist();
-});
 
 $("setHotkey").addEventListener("change", async () => {
   settings.hotkey = $("setHotkey").value;
