@@ -13,7 +13,8 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1A7F4E?style=flat-square"></a>
   <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-1A1A1A?style=flat-square">
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
-  <img alt="Version 0.1.16" src="https://img.shields.io/badge/version-0.1.16-1A1A1A?style=flat-square">
+  <a href="https://github.com/Fl3xxRichie/murmur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Fl3xxRichie/murmur?style=flat-square&color=1A1A1A"></a>
+  <a href="https://github.com/Fl3xxRichie/murmur/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Fl3xxRichie/murmur/ci.yml?style=flat-square"></a>
   <img alt="24 tests passing" src="https://img.shields.io/badge/tests-24%20passing-1A7F4E?style=flat-square">
 </p>
 
