@@ -14,7 +14,7 @@
   <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-1A1A1A?style=flat-square">
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
   <img alt="Version 0.1.16" src="https://img.shields.io/badge/version-0.1.16-1A1A1A?style=flat-square">
-  <img alt="21 tests passing" src="https://img.shields.io/badge/tests-21%20passing-1A7F4E?style=flat-square">
+  <img alt="24 tests passing" src="https://img.shields.io/badge/tests-24%20passing-1A7F4E?style=flat-square">
 </p>
 
 Murmur is a small desktop dictation app for Windows. A 38 MB speech model runs entirely on your
@@ -247,7 +247,7 @@ ui/                      hub (index.html, styles.css, app.js, fonts/, textures/)
 src-tauri/               Rust app
   src/lib.rs             Tauri setup, tray, commands, AppState
   src/engine.rs          mic → tinyasr session → post-process → insert → history
-  src/hotkey.rs          WH_KEYBOARD_LL hook (modifier-only PTT, Esc cancel)
+  src/hotkey.rs          WH_KEYBOARD_LL hook (modifier-only PTT, Esc cancel, 500 ms watchdog)
   src/insert.rs          foreground window info, clipboard paste, unicode typing
   src/store.rs           SQLite history / dictionary / snippets / stats
   src/settings.rs        settings model, per-app styles, DPAPI key protection
@@ -276,14 +276,15 @@ key-release to inserted text measured 150 ms end to end through the app.
 ```bash
 npm install
 python scripts/fetch_models.py
-cargo test --manifest-path src-tauri/Cargo.toml   # 21 unit tests
+cargo test --manifest-path src-tauri/Cargo.toml   # 24 unit tests
 node --check ui/app.js && node --check ui/overlay.js
 npm run build                                     # release + NSIS installer
 ```
 
-CI runs `cargo test` and the JavaScript syntax checks on `windows-latest` for every push and pull
-request. Tests cover formatting rules, Unicode-safe replacement, the auto-learn filters and store
-promotion, clipboard restore decisions, settings and app matching, and DPAPI key round-trips.
+CI runs `cargo test` and the JavaScript syntax checks on `windows-latest` for every branch push and
+pull request. Tests cover formatting rules, Unicode-safe replacement, the auto-learn filters and store
+promotion, clipboard restore decisions, hotkey chord matching, settings and app matching, and DPAPI key
+round-trips.
 
 Debug builds register a few test helpers that are left out of release builds:
 
@@ -324,8 +325,11 @@ running.
   administrator-elevated window has focus. Run Murmur elevated if you dictate there.
 - **Ctrl + Win starts Wispr Flow instead of Murmur.** Murmur defaults to Ctrl + Shift. Pick a
   different combination in Settings if you use both.
-- **The hotkey stops responding after a lock screen or UAC prompt.** Quit Murmur from the tray and
-  launch it again to reset the keyboard hook and modifier state.
+- **The hotkey stops responding after a lock screen or UAC prompt.** In 0.1.16 and later the hook
+  resyncs modifier state every 500 ms, drops a dictation whose chord was already released, and
+  refreshes the keyboard hook every 30 seconds, so it should recover within a few seconds. If it still
+  does not respond, quit Murmur from the tray and launch it again, or run Murmur elevated when the
+  focused window is elevated.
 - **AI cleanup is slow.** Murmur waits at most 6 seconds, then inserts the local transcript unchanged.
 - **The pinned taskbar icon shows an old icon after an update.** Unpin and re-pin it, or restart
   Explorer, to refresh the Windows icon cache.
