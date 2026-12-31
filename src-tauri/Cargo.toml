@@ -1,6 +1,6 @@
 [package]
 name = "murmur"
-version = "0.1.17"
+version = "0.1.18"
 description = "Murmur - offline dictation for Windows"
 authors = ["FL3XX"]
 edition = "2021"

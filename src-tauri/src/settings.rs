@@ -55,6 +55,8 @@ pub struct Settings {
     pub low_cpu: bool,
     /// Spoken "new line" / "new paragraph" commands (strict: the phrase must be its own sentence).
     pub voice_commands: bool,
+    /// Offline, conservative resolution of explicit spoken self-corrections ("No, don't open X. Open Y.").
+    pub resolve_corrections: bool,
     pub cleanup_enabled: bool,
     pub cleanup_base_url: String,
     pub cleanup_api_key: String,
@@ -83,6 +85,7 @@ impl Default for Settings {
             save_audio: true,
             low_cpu: false,
             voice_commands: false,
+            resolve_corrections: true,
             cleanup_enabled: false,
             cleanup_base_url: "https://api.openai.com/v1".into(),
             cleanup_api_key: String::new(),
@@ -378,6 +381,7 @@ mod tests {
                 "language",
                 "low_cpu",
                 "overlay_size",
+                "resolve_corrections",
                 "restore_clipboard",
                 "save_audio",
                 "sounds",
@@ -391,6 +395,15 @@ mod tests {
         assert_eq!(loaded.cleanup_api_key, key);
         assert_eq!(loaded.hotkey, "ctrl+win");
         assert!(loaded.auto_learn, "explicitly saved auto_learn=true must stay true");
+    }
+
+    #[test]
+    fn resolve_corrections_defaults_on_for_old_settings() {
+        let temp = TempSettingsFile::new("legacy-resolve");
+        let raw = serde_json::json!({ "hotkey": "ctrl+shift", "cleanup_api_key": "" }).to_string();
+        std::fs::write(temp.path(), raw).unwrap();
+        let loaded = Settings::load(temp.path());
+        assert!(loaded.resolve_corrections, "older settings without the field must default it on");
     }
 
     #[test]

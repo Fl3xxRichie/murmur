@@ -22,7 +22,7 @@
       </svg>
       <span class="brand-text">
         <span class="brand-name">Murmur<span class="brand-tag">Local</span></span>
-        <span class="brand-sub">v0.1.17 / Offline voice</span>
+        <span class="brand-sub">v0.1.18 / Offline voice</span>
       </span>
     </div>
 
@@ -260,6 +260,10 @@
           <label class="switch"><input type="checkbox" id="setVoiceCommands"><span class="track"></span></label>
         </div>
         <div class="setting-row">
+          <div><div class="setting-title">Resolve spoken corrections</div><div class="setting-sub">When you take back an instruction out loud (“No, don’t open Spotify. Open Chrome.”), keep only the final intent. Conservative English-only pass that runs offline; AI cleanup resolves more.</div></div>
+          <label class="switch"><input type="checkbox" id="setResolveCorrections"><span class="track"></span></label>
+        </div>
+        <div class="setting-row">
           <div><div class="setting-title">Auto-learn dictionary</div><div class="setting-sub">When AI cleanup corrects a misheard word and the same correction happens twice, Murmur adds it to your Dictionary as a replacement rule and biases the corrected word. Off by default.</div></div>
           <label class="switch"><input type="checkbox" id="setAutoLearn"><span class="track"></span></label>
         </div>
@@ -279,7 +283,7 @@
           <span class="section-heading"><span class="section-title">Updates</span><span class="section-sub">Signed installers from GitHub Releases. Murmur goes online only when you ask.</span></span>
         </div>
         <div class="setting-row">
-          <div><div class="setting-title" id="updateTitle">Murmur 0.1.17</div><div class="setting-sub update-status" id="updateStatus">Updates are checked only when you click the button. Murmur stays offline otherwise.</div></div>
+          <div><div class="setting-title" id="updateTitle">Murmur 0.1.18</div><div class="setting-sub update-status" id="updateStatus">Updates are checked only when you click the button. Murmur stays offline otherwise.</div></div>
           <div class="row-actions">
             <button class="btn" id="btnCheckUpdate">Check for updates</button>
             <button class="btn primary" id="btnInstallUpdate" style="display:none">Download and install</button>
@@ -302,7 +306,7 @@
         </div>
       </div>
 
-      <div class="about" id="aboutLine">Murmur 0.1.17 · tinyasr (Apache-2.0) · offline</div>
+      <div class="about" id="aboutLine">Murmur 0.1.18 · tinyasr (Apache-2.0) · offline</div>
     </section>
 
   </main>

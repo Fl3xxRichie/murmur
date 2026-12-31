@@ -15,7 +15,7 @@
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
   <a href="https://github.com/Fl3xxRichie/murmur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Fl3xxRichie/murmur?style=flat-square&color=1A1A1A"></a>
   <a href="https://github.com/Fl3xxRichie/murmur/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Fl3xxRichie/murmur/ci.yml?style=flat-square"></a>
-  <img alt="24 tests passing" src="https://img.shields.io/badge/tests-24%20passing-1A7F4E?style=flat-square">
+  <img alt="28 tests passing" src="https://img.shields.io/badge/tests-28%20passing-1A7F4E?style=flat-square">
 </p>
 
 Murmur is a small desktop dictation app for Windows. A 38 MB speech model runs entirely on your
@@ -29,7 +29,7 @@ let go. No account, no cloud, no subscription, no telemetry.
 
 The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**. You can verify the download against `SHA256SUMS.txt` from the same release.
 
-Murmur 0.1.17 and later can update themselves: open **Settings → Updates**, click **Check for updates**, and when a newer version exists click **Download and install**. The installer is verified against the updater key bundled in the app before it runs, then Murmur restarts. There are no background update checks; Murmur contacts GitHub only when you click the button. Users on 0.1.16 or older need to install 0.1.17 manually once.
+Murmur 0.1.17 and later can update themselves: open **Settings → Updates**, click **Check for updates**, and when a newer version exists click **Download and install**. The installer is verified against the updater key bundled in the app before it runs, then Murmur restarts. There are no background update checks; Murmur contacts GitHub only when you click the button. Users on 0.1.16 or older need to install 0.1.17 or newer manually once.
 
 ![Murmur dictations window](docs/screenshots/dictations.png)
 
@@ -160,9 +160,12 @@ case-insensitively. Everything else keeps the main style.
 
 Murmur can send the transcript through any OpenAI-compatible `/chat/completions` endpoint for a
 formatting pass: fix punctuation and capitalization, remove filler words, turn spoken enumerations
-into numbered lists and split topic changes into paragraphs. It is off by default and runs after the
-local models. The request runs on a worker thread with a 6 second deadline, so if the endpoint is
-slow or down the local text is inserted unchanged and dictation stays responsive.
+into numbered lists and split topic changes into paragraphs. A self-correction rule is always
+appended to the system prompt, so when the speaker retracts or replaces an instruction ("No, don't
+open Spotify. Open Chrome.") the model keeps only the final intent, even with a customized prompt.
+It is off by default and runs after the local models. The request runs on a worker thread with a 6
+second deadline, so if the endpoint is slow or down the local text is inserted unchanged and
+dictation stays responsive.
 
 Example: Ollama Cloud at `https://ollama.com/v1` with `deepseek-v4.1-flash:1214` and reasoning
 effort `none` takes about 1.7 s.
@@ -189,6 +192,26 @@ Long multi-sentence dictations (over 300 characters) are split into paragraphs b
 utterances stay on one line unless AI cleanup is enabled. An optional **Spoken line commands**
 toggle (Settings, off by default) turns a standalone "New line." or "New paragraph." into a break.
 Strict matching means mentioning the words inside a sentence never changes the text.
+
+### Spoken corrections
+
+When a dictation retracts or replaces an instruction ("Open Spotify. No, don't open Spotify. Just
+open YouTube. No, forget about YouTube. Open Chrome."), the final intent is what should be inserted.
+Murmur handles this in two layers:
+
+- **AI cleanup** always appends a self-correction rule to the system prompt, so the model drops the
+  retracted sentences and correction markers and keeps only the last instruction. This is the most
+  accurate path and needs an AI cleanup endpoint.
+- **Resolve spoken corrections** (Settings, on by default) is a deterministic offline pass for
+  English. It removes a previous instruction when a following sentence starts with a correction
+  marker ("No, ...", "Wait, ...", "Sorry, ...", "Actually, ...", "Forget about ...", "Scratch that",
+  "Never mind") plus a retraction phrase or generic "scratch that" wording, and refers to the same
+  content words as the instruction it retracts. It never removes a statement, an unrelated negation
+  ("No, I don't want tea."), or a correction that introduces new content; those are left for AI
+  cleanup. Turn it off in Settings if you prefer raw wording.
+
+The raw transcript is always kept in History, separate from the inserted text, so an aggressive
+cleanup never loses the original wording.
 
 ## Privacy and security
 
@@ -282,15 +305,15 @@ key-release to inserted text measured 150 ms end to end through the app.
 ```bash
 npm install
 python scripts/fetch_models.py
-cargo test --manifest-path src-tauri/Cargo.toml   # 24 unit tests
+cargo test --manifest-path src-tauri/Cargo.toml   # 28 unit tests
 node --check ui/app.js && node --check ui/overlay.js
 npm run build                                     # release + NSIS installer
 ```
 
 CI runs `cargo test` and the JavaScript syntax checks on `windows-latest` for every branch push and
-pull request. Tests cover formatting rules, Unicode-safe replacement, the auto-learn filters and store
-promotion, clipboard restore decisions, hotkey chord matching, settings and app matching, and DPAPI key
-round-trips.
+pull request. Tests cover formatting rules, spoken self-correction resolution, Unicode-safe replacement, the
+auto-learn filters and store promotion, clipboard restore decisions, hotkey chord matching, settings
+and app matching, and DPAPI key round-trips.
 
 Debug builds register a few test helpers that are left out of release builds:
 
@@ -309,8 +332,8 @@ Releases are built by [.github/workflows/release.yml](.github/workflows/release.
 2. Tag and push:
 
 ```bash
-git tag v0.1.17
-git push origin v0.1.17
+git tag v0.1.18
+git push origin v0.1.18
 ```
 
 The workflow fetches the models, builds the NSIS installer on `windows-latest`, writes `SHA256SUMS.txt`, signs the installer for in-app updates, writes `latest.json`, and publishes a GitHub Release with the installer, its `.sig` file, the update manifest and checksums. Promo video files are hosted on their own `promo-v1` release, so app releases stay small.

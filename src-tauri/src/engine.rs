@@ -840,6 +840,9 @@ fn post_process(raw: &str, settings: &Settings, dict: &[DictEntry], snippets: &[
     } else {
         raw.trim().to_string()
     };
+    if settings.resolve_corrections {
+        t = resolve_self_corrections(&t);
+    }
     t = apply_list_formatting(&t);
     // Snippets: spoken trigger -> expansion (whole-word, case-insensitive).
     for sn in snippets.iter().filter(|s| s.enabled && !s.trigger.trim().is_empty() && !s.expansion.trim().is_empty()) {
@@ -1161,6 +1164,224 @@ fn replace_cmd(text: &str, trigger: &str, repl: &str) -> String {
     out
 }
 
+// ---------------------------------------------------------------------------
+// offline spoken self-corrections (English, conservative)
+// ---------------------------------------------------------------------------
+
+const CORRECTION_MARKERS: &[&str] = &[
+    "no", "nope", "wait", "sorry", "actually", "forget", "scratch", "never", "correction", "hold",
+];
+const LEAD_FILLERS: &[&str] = &["okay", "ok", "so", "and", "now", "well", "please", "just", "um", "uh", "hey"];
+const IMPERATIVE_VERBS: &[&str] = &[
+    "open", "close", "launch", "start", "stop", "play", "pause", "send", "delete", "remove", "call",
+    "message", "search", "book", "buy", "turn", "show", "hide", "go", "click", "type", "create",
+    "make", "set", "add", "check", "run", "copy", "paste", "move", "put", "find", "tell", "ask",
+    "write", "read", "cancel", "clear", "save", "print", "download", "upload", "install", "uninstall",
+    "enable", "disable", "restart", "schedule", "email", "text", "remind", "look", "give", "take",
+    "bring", "get", "help", "use", "try", "do", "keep", "leave", "pick", "choose", "answer",
+    "reply", "forward", "share", "summarize", "explain", "list", "fix", "update", "change", "edit",
+    "rename",
+];
+const CONTENT_STOPWORDS: &[&str] = &[
+    "a", "an", "the", "and", "or", "but", "so", "to", "of", "in", "on", "at", "for", "with",
+    "from", "by", "as", "is", "are", "was", "were", "be", "been", "being", "it", "its", "this",
+    "that", "these", "those", "i", "im", "me", "my", "you", "your", "yours", "we", "us", "our",
+    "he", "she", "they", "them", "their", "his", "her", "do", "does", "did", "don", "t", "dont",
+    "not", "no", "yes", "okay", "ok", "now", "then", "well", "hey", "please", "just", "very",
+    "really", "can", "could", "would", "should", "will", "shall", "may", "might", "must", "have",
+    "has", "had", "want", "wanted", "need", "needed", "like", "about", "into", "onto", "out",
+    "up", "down", "over", "again", "also", "too", "some", "any", "all", "thing", "things",
+    "something", "anything", "everything", "app", "apps", "application", "page", "site", "website",
+    "tab", "window", "browser", "file", "folder", "program", "screen", "one", "ones", "first",
+    "second", "next", "last", "right", "left", "here", "there", "what", "which", "who", "how",
+    "when", "where", "why", "if", "let", "lets", "try", "trying", "go", "going", "forgot",
+    "forget", "scratch", "sorry", "wait", "actually", "correction", "mean", "meant", "hold", "nope",
+    "mind", "never", "wrong", "exactly", "instead", "maybe", "probably", "thats", "isnt",
+];
+const GENERIC_RETRACTIONS: &[&str] = &[
+    "scratch that", "forget that", "forget it", "forget about that", "forget about it", "never mind",
+    "nevermind", "never mind that", "never mind about that", "cancel that", "ignore that",
+    "disregard that", "delete that", "take that back", "dont do that", "do not do that", "dont",
+    "do not", "wait", "stop", "stop that", "thats wrong", "thats not what i meant", "thats not it",
+    "not that", "my bad", "sorry my bad",
+];
+
+fn norm_words(s: &str) -> Vec<String> {
+    let cleaned = s.to_lowercase().replace('\'', "").replace('\u{2019}', "");
+    cleaned
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn has_phrase(words: &[String], phrase: &str) -> bool {
+    let pat: Vec<&str> = phrase.split(' ').collect();
+    if pat.is_empty() || pat.len() > words.len() {
+        return false;
+    }
+    words.windows(pat.len()).any(|w| w.iter().zip(&pat).all(|(a, b)| a == b))
+}
+
+fn is_instruction(s: &str) -> bool {
+    let words = norm_words(s);
+    let mut i = 0;
+    while i < words.len() && LEAD_FILLERS.contains(&words[i].as_str()) {
+        i += 1;
+    }
+    if i < words.len() && IMPERATIVE_VERBS.contains(&words[i].as_str()) {
+        return true;
+    }
+    let joined = format!(" {} ", words.join(" "));
+    [" want you to ", " need you to ", " like you to ", " can you ", " could you ", " would you ", " will you ", " lets "]
+        .iter()
+        .any(|p| joined.contains(p))
+}
+
+fn starts_with_marker(words: &[String]) -> bool {
+    let mut i = 0;
+    while i < words.len() && LEAD_FILLERS.contains(&words[i].as_str()) {
+        i += 1;
+    }
+    i < words.len() && CORRECTION_MARKERS.contains(&words[i].as_str())
+}
+
+fn has_retraction_phrase(words: &[String]) -> bool {
+    [
+        "dont", "do not", "forget", "never mind", "nevermind", "scratch", "cancel", "ignore",
+        "disregard", "delete", "take that back", "stop",
+    ]
+    .iter()
+    .any(|p| has_phrase(words, p))
+}
+
+fn is_generic_retraction(s: &str) -> bool {
+    let words = norm_words(s);
+    let mut i = 0;
+    while i < words.len() && LEAD_FILLERS.contains(&words[i].as_str()) {
+        i += 1;
+    }
+    let mut j = i;
+    loop {
+        let rest = words[j..]
+            .iter()
+            .filter(|w| w.as_str() != "please")
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if rest.is_empty() || GENERIC_RETRACTIONS.contains(&rest.as_str()) {
+            return true;
+        }
+        if j < words.len() && CORRECTION_MARKERS.contains(&words[j].as_str()) {
+            j += 1;
+            continue;
+        }
+        break;
+    }
+    false
+}
+
+fn content_tokens(words: &[String]) -> Vec<String> {
+    words
+        .iter()
+        .filter(|w| w.len() > 1)
+        .filter(|w| !CONTENT_STOPWORDS.contains(&w.as_str()) && !IMPERATIVE_VERBS.contains(&w.as_str()))
+        .cloned()
+        .collect()
+}
+
+/// Split text into (sentence, trailing whitespace) pairs. A sentence ends at . ! ? when followed
+/// by whitespace or at a line break; closing quotes stay with the sentence.
+fn split_sentences(text: &str) -> Vec<(String, String)> {
+    fn flush(out: &mut Vec<(String, String)>, cur: &mut String, sep: String) {
+        let trimmed = cur.trim();
+        if !trimmed.is_empty() {
+            out.push((trimmed.to_string(), sep));
+        }
+        cur.clear();
+    }
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut cur = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\n' {
+            flush(&mut out, &mut cur, String::new());
+            let mut sep = String::from("\n");
+            while let Some(&c) = chars.peek() {
+                if c == '\n' {
+                    sep.push(c);
+                    chars.next();
+                } else if c == ' ' || c == '\t' {
+                    chars.next();
+                } else {
+                    break;
+                }
+            }
+            if let Some(last) = out.last_mut() {
+                last.1.push_str(&sep);
+            }
+            continue;
+        }
+        cur.push(ch);
+        if matches!(ch, '.' | '!' | '?') {
+            while let Some(&c) = chars.peek() {
+                if matches!(c, '.' | '!' | '?' | '"' | '\'' | ')' | ']' | '\u{2019}' | '\u{201D}') {
+                    cur.push(c);
+                    chars.next();
+                } else {
+                    break;
+                }
+            }
+            if chars.peek().map_or(true, |c| c.is_whitespace()) {
+                let mut sep = String::new();
+                while let Some(&c) = chars.peek() {
+                    if c == ' ' || c == '\t' {
+                        sep.push(c);
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
+                flush(&mut out, &mut cur, sep);
+            }
+        }
+    }
+    flush(&mut out, &mut cur, String::new());
+    out
+}
+
+/// Resolve explicit spoken retractions without an LLM. Conservative and English-only: it deletes
+/// an earlier instruction only when a following sentence is a correction marker plus a retraction
+/// phrase and refers back to the same content words, or is a generic "scratch that" style retraction.
+/// Statements, unrelated negations and corrections that introduce new objects are left untouched.
+fn resolve_self_corrections(text: &str) -> String {
+    let pieces = split_sentences(text);
+    let mut kept: Vec<(String, String)> = Vec::new();
+    for (sentence, sep) in pieces {
+        let prev = kept.last().filter(|(p, _)| is_instruction(p)).cloned();
+        if let Some((prev_text, _)) = prev {
+            let words = norm_words(&sentence);
+            let marker = starts_with_marker(&words);
+            let tokens = content_tokens(&words);
+            let prev_tokens = content_tokens(&norm_words(&prev_text));
+            let generic = is_generic_retraction(&sentence);
+            let retract = marker && has_retraction_phrase(&words);
+            let shares = tokens.iter().any(|t| prev_tokens.contains(t));
+            let no_new = tokens.iter().all(|t| prev_tokens.contains(t));
+            if generic || (retract && shares && no_new) {
+                kept.pop();
+                continue;
+            }
+        }
+        kept.push((sentence, sep));
+    }
+    let mut out = String::new();
+    for (s, sep) in kept {
+        out.push_str(&s);
+        out.push_str(&sep);
+    }
+    out.trim_end().to_string()
+}
 fn apply_style(text: &str, style: &str) -> String {
     match style {
         "casual" => drop_final_periods(text),
@@ -1321,6 +1542,19 @@ fn cleanup_with_wait(
     }
 }
 
+/// Always appended to the user's cleanup prompt, so self-corrections resolve even when the saved
+/// prompt predates this rule or was customized without it.
+const SELF_CORRECTION_RULE: &str = "Resolve spoken self-corrections: when the speaker retracts or replaces something they said earlier in the same dictation (\"No, ...\", \"Wait, ...\", \"Actually, ...\", \"Sorry, ...\", \"Forget about ...\", \"Never mind\", \"Scratch that\", \"I mean ...\"), keep only the final intent and remove the retracted sentences, the earlier version and the correction markers. If instructions change several times, keep only the last one. Example: \"Open Spotify. No, don't open Spotify. Just open YouTube. No, forget about YouTube. Open Chrome.\" -> \"Open Chrome.\" Never remove a negation that is part of the actual message; only remove words the speaker explicitly took back. Output only the formatted text.";
+
+fn cleanup_system_prompt(base: &str, style: &str) -> String {
+    let base = base.trim();
+    if base.is_empty() {
+        format!("{} {}", SELF_CORRECTION_RULE, style_instruction(style))
+    } else {
+        format!("{} {} {}", base, SELF_CORRECTION_RULE, style_instruction(style))
+    }
+}
+
 fn llm_cleanup(text: &str, s: &Settings, style: &str) -> Option<String> {
     let base = s.cleanup_base_url.trim().trim_end_matches('/');
     let model = s.cleanup_model.trim();
@@ -1328,7 +1562,7 @@ fn llm_cleanup(text: &str, s: &Settings, style: &str) -> Option<String> {
         return None;
     }
     let url = format!("{base}/chat/completions");
-    let prompt = format!("{} {}", s.cleanup_prompt.trim(), style_instruction(style));
+    let prompt = cleanup_system_prompt(&s.cleanup_prompt, style);
     let body = json!({
         "model": model,
         "temperature": 0.15,
@@ -1413,6 +1647,52 @@ mod tests {
         assert_eq!(replace_cmd("İİİİİİİİİİ. New line. Next.", "new line", "\n"), "İİİİİİİİİİ.\nNext.");
         assert_eq!(replace_cmd("İİ talk about new line here.", "new line", "\n"), "İİ talk about new line here.");
         assert_eq!(replace_cmd("İİ. NEW LINE. Next.", "new line", "\n"), "İİ.\nNext.");
+    }
+
+    #[test]
+    fn cleanup_prompt_always_carries_the_self_correction_rule() {
+        let p = cleanup_system_prompt("Custom prompt.", "formal");
+        assert!(p.starts_with("Custom prompt. "), "{p}");
+        assert!(p.contains("Resolve spoken self-corrections"), "{p}");
+        assert!(p.contains("keep only the final intent"), "{p}");
+        assert!(p.ends_with("Formal: full capitalization and punctuation."), "{p}");
+        let bare = cleanup_system_prompt("   ", "casual");
+        assert!(bare.starts_with("Resolve spoken self-corrections"), "{bare}");
+        assert!(bare.ends_with("Casual: keep capitalization and punctuation light."), "{bare}");
+    }
+
+    #[test]
+    fn self_corrections_resolve_to_the_last_instruction() {
+        let d = "Let's try to test something. I want to see if we can do this: talk about something and we tell it to Council, and we don't want what to say before. Okay, now I want you to open my Spotify app. No, don't open the Spotify. Just open the YouTube app. No, forget about the YouTube app. Open the Chrome app.";
+        let out = resolve_self_corrections(d);
+        assert_eq!(
+            out,
+            "Let's try to test something. I want to see if we can do this: talk about something and we tell it to Council, and we don't want what to say before. Open the Chrome app."
+        );
+    }
+
+    #[test]
+    fn self_correction_guardrails() {
+        // No previous instruction: leave it alone.
+        assert_eq!(resolve_self_corrections("No, I don't want tea."), "No, I don't want tea.");
+        // Previous sentence is a statement, not an instruction: never delete it.
+        let statement = "I love Spotify. No, don't open Spotify.";
+        assert_eq!(resolve_self_corrections(statement), statement);
+        // A correction that adds a new object is left for AI cleanup.
+        let mixed = "Open Spotify. No, don't open Spotify, open Chrome.";
+        assert_eq!(resolve_self_corrections(mixed), mixed);
+        // An unrelated negative instruction is kept.
+        let unrelated = "Open Spotify. No, don't cancel the order.";
+        assert_eq!(resolve_self_corrections(unrelated), unrelated);
+        // Generic retractions pop the previous instruction.
+        assert_eq!(resolve_self_corrections("Open Spotify. Scratch that. Open Chrome."), "Open Chrome.");
+        assert_eq!(resolve_self_corrections("Open Spotify. Actually, never mind."), "");
+        assert_eq!(resolve_self_corrections("Open Spotify. No, don't do that. Open Chrome."), "Open Chrome.");
+        // No correction: text is unchanged, including its spacing.
+        let plain = "Open Spotify. Then open Chrome.";
+        assert_eq!(resolve_self_corrections(plain), plain);
+        // Works on multiline text from the spoken line commands.
+        assert_eq!(resolve_self_corrections("Open Spotify.\nNo, don't open Spotify.\nOpen Chrome."), "Open Chrome.");
     }
 }
 

@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.17 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.18 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -670,6 +670,7 @@ function renderSettings() {
   $("setSounds").checked = !!settings.sounds;
   $("setLowCpu").checked = !!settings.low_cpu;
   $("setVoiceCommands").checked = !!settings.voice_commands;
+  $("setResolveCorrections").checked = settings.resolve_corrections !== false;
   $("setAutostart").checked = !!settings.autostart;
   $("setAutoLearn").checked = settings.auto_learn !== false;
   document.querySelectorAll("#setInsert button").forEach((b) => {
@@ -720,6 +721,7 @@ bindToggle("setSaveAudio", "save_audio");
 bindToggle("setSounds", "sounds");
 bindToggle("setLowCpu", "low_cpu");
 bindToggle("setVoiceCommands", "voice_commands");
+bindToggle("setResolveCorrections", "resolve_corrections");
 bindToggle("setAutostart", "autostart");
 bindToggle("setAutoLearn", "auto_learn");
 
