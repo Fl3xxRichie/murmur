@@ -27,6 +27,8 @@ let go. No account, no cloud, no subscription, no telemetry.
 
 [**Download the latest Windows installer**](https://github.com/Fl3xxRichie/murmur/releases/latest) from GitHub Releases. Each release includes `Murmur_<version>_x64-setup.exe` and a `SHA256SUMS.txt` checksum file.
 
+The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**. You can verify the download against `SHA256SUMS.txt` from the same release.
+
 Murmur 0.1.17 and later can update themselves: open **Settings → Updates**, click **Check for updates**, and when a newer version exists click **Download and install**. The installer is verified against the updater key bundled in the app before it runs, then Murmur restarts. There are no background update checks; Murmur contacts GitHub only when you click the button. Users on 0.1.16 or older need to install 0.1.17 manually once.
 
 ![Murmur dictations window](docs/screenshots/dictations.png)
