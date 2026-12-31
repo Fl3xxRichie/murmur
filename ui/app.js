@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.15 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.16 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -500,6 +500,10 @@ function sgGroup() {
   sgEnsureGroups();
   return settings.style_groups.find((g) => g.id === sgActive) || null;
 }
+function sgOwnerOf(id) {
+  sgEnsureGroups();
+  return settings.style_groups.find((x) => (x.apps || []).includes(id)) || null;
+}
 function activeStyleValue() {
   if (sgActive === "global") return settings.style;
   const g = sgGroup();
@@ -547,7 +551,7 @@ function renderSgApps() {
   if (sgPickerOpen) {
     const picker = el("div", "sg-picker");
     Object.keys(APPS)
-      .filter((id) => !(g.apps || []).includes(id))
+      .filter((id) => !sgOwnerOf(id))
       .forEach((id) => {
         const b = el("button", "sg-app-btn");
         b.innerHTML = appTile(id, "sg-tile") + `<span>${APPS[id].name}</span>`;
@@ -574,7 +578,16 @@ function renderSgApps() {
       const name = inp.value.trim();
       if (!name) return;
       const id = name.toLowerCase();
-      if (!(g.apps || []).includes(id)) g.apps.push(id);
+      const owner = sgOwnerOf(id);
+      if (owner) {
+        toast(
+          owner.id === sgActive
+            ? `${name} is already in this group`
+            : `${name} is already in ${SG_LABEL[owner.id] || owner.id}`
+        );
+        return;
+      }
+      g.apps.push(id);
       sgPickerOpen = false;
       renderStyle();
       await persist();

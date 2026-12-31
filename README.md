@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1A7F4E?style=flat-square"></a>
   <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-1A1A1A?style=flat-square">
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
-  <img alt="Version 0.1.15" src="https://img.shields.io/badge/version-0.1.15-1A1A1A?style=flat-square">
+  <img alt="Version 0.1.16" src="https://img.shields.io/badge/version-0.1.16-1A1A1A?style=flat-square">
   <img alt="21 tests passing" src="https://img.shields.io/badge/tests-21%20passing-1A7F4E?style=flat-square">
 </p>
 
@@ -302,8 +302,8 @@ Releases are built by [.github/workflows/release.yml](.github/workflows/release.
 2. Tag and push:
 
 ```bash
-git tag v0.1.15
-git push origin v0.1.15
+git tag v0.1.16
+git push origin v0.1.16
 ```
 
 The workflow fetches the models, builds the NSIS installer on `windows-latest`, writes `SHA256SUMS.txt`, and publishes a GitHub Release with the installer and checksums. Promo video files are hosted on their own `promo-v1` release, so app releases stay small.
