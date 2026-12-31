@@ -27,6 +27,8 @@ let go. No account, no cloud, no subscription, no telemetry.
 
 [**Download the latest Windows installer**](https://github.com/Fl3xxRichie/murmur/releases/latest) from GitHub Releases. Each release includes `Murmur_<version>_x64-setup.exe` and a `SHA256SUMS.txt` checksum file.
 
+**New in 0.1.18:** [Spoken corrections](#spoken-corrections). When you take back an instruction out loud, Murmur keeps only your final intent. See the [v0.1.18 release notes](https://github.com/Fl3xxRichie/murmur/releases/tag/v0.1.18).
+
 The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**. You can verify the download against `SHA256SUMS.txt` from the same release.
 
 Murmur 0.1.17 and later can update themselves: open **Settings → Updates**, click **Check for updates**, and when a newer version exists click **Download and install**. The installer is verified against the updater key bundled in the app before it runs, then Murmur restarts. There are no background update checks; Murmur contacts GitHub only when you click the button. Users on 0.1.16 or older need to install 0.1.17 or newer manually once.
@@ -78,6 +80,10 @@ A 38-second overview with voiceover, original music and sound design, rendered f
   for paragraph breaks on longer dictations.
 - **Per-app styles.** Pick a style (Formal, Casual, Very casual) for groups of apps: personal
   messengers, work apps, email, or anything else.
+- **Spoken corrections.** Take back an instruction out loud ("Open Spotify. No, don't open Spotify.
+  Just open YouTube. No, forget about YouTube. Open Chrome.") and only the final intent is inserted
+  ("Open Chrome."). A conservative offline pass covers explicit English retractions; the optional AI
+  cleanup prompt always resolves them too.
 - **Optional AI cleanup.** Any OpenAI-compatible endpoint can format the transcript. Off by default,
   with a 6 second deadline so a slow endpoint never blocks dictation.
 
