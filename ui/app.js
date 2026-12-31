@@ -130,9 +130,10 @@ function renderEngine() {
     label.textContent = "Loading engine…";
   }
   $("hotkeyHint").innerHTML = hotkeyMarkup();
+  document.querySelectorAll(".about-hotkey").forEach((n) => { n.innerHTML = hotkeyMarkup(); });
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.18 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.19 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -749,7 +750,11 @@ function setUpdateButtons() {
 async function setUpdateVersionLabel() {
   try {
     const v = await window.__TAURI__.app.getVersion();
-    if (v) $("updateTitle").textContent = `Murmur ${v}`;
+    if (v) {
+      $("updateTitle").textContent = `Murmur ${v}`;
+      const av = $("aboutVersion");
+      if (av) av.textContent = `v${v} · MIT`;
+    }
   } catch (_) {}
 }
 async function checkForUpdates() {
@@ -808,6 +813,21 @@ function onUpdateProgress(e) {
 }
 $("btnCheckUpdate").addEventListener("click", checkForUpdates);
 $("btnInstallUpdate").addEventListener("click", installUpdate);
+// ------------------------------- about -------------------------------
+function openProjectLink(link) {
+  call("open_link", { link }).catch((e) => toast(String(e)));
+}
+$("btnAboutGitHub").addEventListener("click", () => openProjectLink("github"));
+$("btnAboutIssues").addEventListener("click", () => openProjectLink("issues"));
+$("btnAboutLicense").addEventListener("click", () => openProjectLink("license"));
+$("btnAboutReleases").addEventListener("click", () => openProjectLink("releases"));
+$("btnAboutData").addEventListener("click", () => call("open_data_dir"));
+$("btnAboutUpdates").addEventListener("click", () => {
+  showPage("settings");
+  const status = $("updateStatus");
+  if (status) status.scrollIntoView({ block: "center" });
+  checkForUpdates();
+});
 // ------------------------------- misc -------------------------------
 $("searchInput").addEventListener("input", () => {
   clearTimeout(searchTimer);

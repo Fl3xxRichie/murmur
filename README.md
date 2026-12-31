@@ -15,7 +15,7 @@
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-1A1A1A?style=flat-square">
   <a href="https://github.com/Fl3xxRichie/murmur/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Fl3xxRichie/murmur?style=flat-square&color=1A1A1A"></a>
   <a href="https://github.com/Fl3xxRichie/murmur/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Fl3xxRichie/murmur/ci.yml?style=flat-square"></a>
-  <img alt="28 tests passing" src="https://img.shields.io/badge/tests-28%20passing-1A7F4E?style=flat-square">
+  <img alt="29 tests passing" src="https://img.shields.io/badge/tests-29%20passing-1A7F4E?style=flat-square">
 </p>
 
 Murmur is a small desktop dictation app for Windows. A 38 MB speech model runs entirely on your
@@ -27,7 +27,7 @@ let go. No account, no cloud, no subscription, no telemetry.
 
 [**Download the latest Windows installer**](https://github.com/Fl3xxRichie/murmur/releases/latest) from GitHub Releases. Each release includes `Murmur_<version>_x64-setup.exe` and a `SHA256SUMS.txt` checksum file.
 
-**New in 0.1.18:** [Spoken corrections](#spoken-corrections). When you take back an instruction out loud, Murmur keeps only your final intent. See the [v0.1.18 release notes](https://github.com/Fl3xxRichie/murmur/releases/tag/v0.1.18).
+**New in 0.1.19:** an in-app About page listing everything Murmur does, with [Spoken corrections](#spoken-corrections) (new in 0.1.18) highlighted in Settings and About. See the [v0.1.19 release notes](https://github.com/Fl3xxRichie/murmur/releases/tag/v0.1.19).
 
 The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**. You can verify the download against `SHA256SUMS.txt` from the same release.
 
@@ -58,6 +58,11 @@ A 38-second overview with voiceover, original music and sound design, rendered f
 | ![Dictionary](docs/screenshots/dictionary.png) | ![Snippets](docs/screenshots/snippets.png) |
 | **Style groups and AI cleanup** | **Settings** |
 | ![Style groups](docs/screenshots/style.png) | ![Settings](docs/screenshots/settings.png) |
+
+<p align="center">
+  <img src="docs/screenshots/about.png" alt="Murmur About page listing every feature" width="760">
+  <br><sub>The About page: every feature in one place, including Spoken corrections.</sub>
+</p>
 
 <p align="center">
   <img src="docs/screenshots/overlay.png" alt="Floating dictation pill" width="760">
@@ -311,7 +316,7 @@ key-release to inserted text measured 150 ms end to end through the app.
 ```bash
 npm install
 python scripts/fetch_models.py
-cargo test --manifest-path src-tauri/Cargo.toml   # 28 unit tests
+cargo test --manifest-path src-tauri/Cargo.toml   # 29 unit tests
 node --check ui/app.js && node --check ui/overlay.js
 npm run build                                     # release + NSIS installer
 ```
@@ -338,8 +343,8 @@ Releases are built by [.github/workflows/release.yml](.github/workflows/release.
 2. Tag and push:
 
 ```bash
-git tag v0.1.18
-git push origin v0.1.18
+git tag v0.1.19
+git push origin v0.1.19
 ```
 
 The workflow fetches the models, builds the NSIS installer on `windows-latest`, writes `SHA256SUMS.txt`, signs the installer for in-app updates, writes `latest.json`, and publishes a GitHub Release with the installer, its `.sig` file, the update manifest and checksums. Promo video files are hosted on their own `promo-v1` release, so app releases stay small.

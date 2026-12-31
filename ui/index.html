@@ -22,7 +22,7 @@
       </svg>
       <span class="brand-text">
         <span class="brand-name">Murmur<span class="brand-tag">Local</span></span>
-        <span class="brand-sub">v0.1.18 / Offline voice</span>
+        <span class="brand-sub">v0.1.19 / Offline voice</span>
       </span>
     </div>
 
@@ -51,6 +51,13 @@
         <button class="nav-item" data-page="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.8"/><path d="M19.2 13.4a7.4 7.4 0 0 0 0-2.8l1.5-1.1-1.7-2.9-1.8.7a7.2 7.2 0 0 0-2.4-1.4L14.4 4h-3.3l-.4 1.9a7.2 7.2 0 0 0-2.4 1.4l-1.8-.7-1.7 2.9 1.5 1.1a7.4 7.4 0 0 0 0 2.8l-1.5 1.1 1.7 2.9 1.8-.7c.7.6 1.5 1.1 2.4 1.4l.4 1.9h3.3l.4-1.9a7.2 7.2 0 0 0 2.4-1.4l1.8.7 1.7-2.9-1.5-1.1z"/></svg>
           Settings
+        </button>
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">Help</p>
+        <button class="nav-item" data-page="about">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.4h.01"/></svg>
+          About
         </button>
       </div>
     </nav>
@@ -260,7 +267,7 @@
           <label class="switch"><input type="checkbox" id="setVoiceCommands"><span class="track"></span></label>
         </div>
         <div class="setting-row">
-          <div><div class="setting-title">Resolve spoken corrections</div><div class="setting-sub">When you take back an instruction out loud (“No, don’t open Spotify. Open Chrome.”), keep only the final intent. Conservative English-only pass that runs offline; AI cleanup resolves more.</div></div>
+          <div><div class="setting-title">Resolve spoken corrections <span class="new-tag">New</span></div><div class="setting-sub">When you take back an instruction out loud (“No, don’t open Spotify. Open Chrome.”), keep only the final intent. Conservative English-only pass that runs offline; AI cleanup resolves more.</div></div>
           <label class="switch"><input type="checkbox" id="setResolveCorrections"><span class="track"></span></label>
         </div>
         <div class="setting-row">
@@ -283,7 +290,7 @@
           <span class="section-heading"><span class="section-title">Updates</span><span class="section-sub">Signed installers from GitHub Releases. Murmur goes online only when you ask.</span></span>
         </div>
         <div class="setting-row">
-          <div><div class="setting-title" id="updateTitle">Murmur 0.1.18</div><div class="setting-sub update-status" id="updateStatus">Updates are checked only when you click the button. Murmur stays offline otherwise.</div></div>
+          <div><div class="setting-title" id="updateTitle">Murmur 0.1.19</div><div class="setting-sub update-status" id="updateStatus">Updates are checked only when you click the button. Murmur stays offline otherwise.</div></div>
           <div class="row-actions">
             <button class="btn" id="btnCheckUpdate">Check for updates</button>
             <button class="btn primary" id="btnInstallUpdate" style="display:none">Download and install</button>
@@ -306,7 +313,124 @@
         </div>
       </div>
 
-      <div class="about" id="aboutLine">Murmur 0.1.18 · tinyasr (Apache-2.0) · offline</div>
+      <div class="about" id="aboutLine">Murmur 0.1.19 · tinyasr (Apache-2.0) · offline</div>
+    </section>
+
+    <!-- About -->
+    <section class="page" id="page-about">
+      <header class="page-head">
+        <div>
+          <h1>About</h1>
+          <p class="sub">What Murmur does, what it leaves alone, and where it comes from.</p>
+        </div>
+        <span class="about-version" id="aboutVersion">v0.1.19 · MIT</span>
+      </header>
+
+      <div class="panel about-hero">
+        <div class="about-hero-main">
+          <div class="about-brand">
+            <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+              <rect width="40" height="40" fill="#FAF8F5"/>
+              <rect x="9" y="15" width="3.2" height="10" fill="#1A1A1A"/>
+              <rect x="14.2" y="11" width="3.2" height="18" fill="#1A1A1A"/>
+              <rect x="19.4" y="8" width="3.2" height="24" fill="#1A1A1A"/>
+              <rect x="24.6" y="11" width="3.2" height="18" fill="#1A1A1A"/>
+              <rect x="29.8" y="15" width="3.2" height="10" fill="#1A1A1A"/>
+            </svg>
+            <div>
+              <div class="about-name">Murmur</div>
+              <div class="about-tag">Offline dictation for Windows</div>
+            </div>
+          </div>
+          <p class="about-lead">Hold <span class="about-hotkey"></span>, speak, let go. A 38 MB speech model runs on this PC, so your voice never has to leave it. No account, no cloud, no subscription, no telemetry.</p>
+          <div class="about-actions">
+            <button class="btn primary" id="btnAboutUpdates">Check for updates</button>
+            <button class="btn" id="btnAboutGitHub">GitHub</button>
+            <button class="btn" id="btnAboutIssues">Report an issue</button>
+          </div>
+        </div>
+        <div class="about-stamp" aria-hidden="true">
+          <span class="about-stamp-k">Local first</span>
+          <span class="about-stamp-v">No account</span>
+          <span class="about-stamp-v">No cloud</span>
+          <span class="about-stamp-v">No telemetry</span>
+          <span class="about-stamp-k">Windows · MIT</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14M5 12h14M5 17.5h9"/><path d="m15.5 17 1.6 1.6 3-3.4"/></svg></span>
+          <span class="section-heading"><span class="section-title">What Murmur does</span><span class="section-sub">Everything in the app, in one place.</span></span>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-card">
+            <div class="feature-top"><h3>Dictation anywhere</h3><span class="feature-tag">Core</span></div>
+            <p class="feature-desc">Hold <span class="about-hotkey"></span> in any app, speak, let go. The finished text lands in the focused window. Esc cancels a dictation in progress.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>Offline speech model</h3><span class="feature-tag">38 MB</span></div>
+            <p class="feature-desc">tinyasr runs on this PC in English, Russian and Ukrainian, with automatic language detection. Audio never leaves the machine for recognition.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>Spoken Corrections</h3><span class="feature-tag new">New</span></div>
+            <p class="feature-desc">Take back an instruction out loud: “Open Spotify. No, don’t open Spotify. Open Chrome.” Only the final intent is inserted. An offline pass handles explicit retractions; the AI cleanup rule resolves the rest.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>Dictionary</h3><span class="feature-tag">Words</span></div>
+            <p class="feature-desc">Phrases bias the recognizer toward your names and jargon. A replacement rewrites recurring mishearings after transcription.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>Snippets</h3><span class="feature-tag">Shortcuts</span></div>
+            <p class="feature-desc">Say a trigger like “my email” and its expansion is inserted instead. Whole-phrase match, case-insensitive.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>Per-app styles</h3><span class="feature-tag">Tone</span></div>
+            <p class="feature-desc">Formal, casual or very casual, chosen for groups of apps: personal messages, work apps, email and everything else.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>Spoken line commands</h3><span class="feature-tag">Optional</span></div>
+            <p class="feature-desc">Say “New line.” or “New paragraph.” as its own sentence to force a break. Off by default in Settings; plain mentions are left alone.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>AI cleanup</h3><span class="feature-tag">Optional</span></div>
+            <p class="feature-desc">Send the transcript to any OpenAI-compatible endpoint for punctuation, lists, filler removal and corrections. Off by default; a 6 second deadline falls back to the local text.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>History, replay and learn</h3><span class="feature-tag">Local</span></div>
+            <p class="feature-desc">Every dictation is stored in local SQLite history with its WAV audio. Search, replay, edit, and let repeated cleanup fixes teach the dictionary.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top"><h3>Signed in-app updates</h3><span class="feature-tag">0.1.17+</span></div>
+            <p class="feature-desc">Settings → Updates checks GitHub only when you click, verifies the installer signature, installs the new version and restarts Murmur.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19 6v6c0 4.2-2.8 7.2-7 8.5-4.2-1.3-7-4.3-7-8.5V6z"/><path d="m9 12 2.2 2.2 4.3-4.4"/></svg></span>
+          <span class="section-heading"><span class="section-title">Privacy</span><span class="section-sub">Local by default. Online only when you ask.</span></span>
+        </div>
+        <ul class="about-list">
+          <li>Audio, history, settings and recordings stay on this PC in <code>%APPDATA%\cc.crenel.murmur\</code>.</li>
+          <li>AI cleanup is off by default. When you enable it, only the transcript text (never audio) goes to the endpoint you configure, and the API key is encrypted at rest with Windows DPAPI.</li>
+          <li>Update checks run only when you click <strong>Check for updates</strong>. There is no telemetry, analytics or crash reporting.</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l3 3v14H7z"/><path d="M14 3.5v3h3M9.5 11h5M9.5 14.5h5"/></svg></span>
+          <span class="section-heading"><span class="section-title">Credits and license</span><span class="section-sub">Free, open source, and built on other people’s work.</span></span>
+        </div>
+        <p class="about-credits">Murmur is free and open source under the MIT license. Speech recognition by tinyasr (Apache-2.0); models trained on YODAS v3 (CC BY 3.0) and Silero VAD (MIT). Interface fonts: Space Grotesk and JetBrains Mono (SIL OFL 1.1). Built with Tauri, Rust and windows-rs. Source, releases and issue tracker live on GitHub.</p>
+        <div class="about-links">
+          <button class="btn small" id="btnAboutLicense">License</button>
+          <button class="btn small" id="btnAboutReleases">All releases</button>
+          <button class="btn small" id="btnAboutData">Open data folder</button>
+        </div>
+      </div>
     </section>
 
   </main>

@@ -377,6 +377,7 @@ pub fn run() {
         dev_run_wav,
         dismiss_overlay,
         edit_history,
+        open_link,
         check_update,
         install_update,
     ]);
@@ -405,6 +406,7 @@ pub fn run() {
         quit_app,
         dismiss_overlay,
         edit_history,
+        open_link,
         check_update,
         install_update,
     ]);
@@ -655,4 +657,42 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
         })?;
     log_line(&format!("update: {version} installed, restarting"));
     app.restart();
+}
+
+fn link_url(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "github" => "https://github.com/Fl3xxRichie/murmur",
+        "releases" => "https://github.com/Fl3xxRichie/murmur/releases",
+        "issues" => "https://github.com/Fl3xxRichie/murmur/issues",
+        "license" => "https://github.com/Fl3xxRichie/murmur/blob/master/LICENSE",
+        _ => return None,
+    })
+}
+
+/// Open one of the project's own pages in the default browser. Keys are allow-listed in Rust so
+/// the webview cannot ask the shell to open arbitrary URLs.
+#[tauri::command]
+fn open_link(link: String) -> Result<(), String> {
+    let url = link_url(&link).ok_or_else(|| "unknown link".to_string())?;
+    std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::link_url;
+
+    #[test]
+    fn links_are_allowlisted() {
+        assert_eq!(link_url("github"), Some("https://github.com/Fl3xxRichie/murmur"));
+        assert!(link_url("releases").unwrap().ends_with("/releases"));
+        assert!(link_url("issues").unwrap().ends_with("/issues"));
+        assert!(link_url("license").unwrap().ends_with("/LICENSE"));
+        assert_eq!(link_url("https://example.com"), None);
+        assert_eq!(link_url("github "), None);
+        assert_eq!(link_url(""), None);
+    }
 }
