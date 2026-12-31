@@ -92,7 +92,7 @@ fn main() {
         println!("context phrases: {:?}", v);
     } else if ctx_mode == "none" {
     } else {
-        s.set_context(&[("Acme panel Acme Cloud Acme Notes Acme Firewall Acme Ledger Murmur", 1.0)], 0.0);
+        s.set_context(&[("Kubernetes panel Deploy FastAPI Postgres Murmur", 1.0)], 0.0);
     }
     let mut committed: Vec<Word> = Vec::new();
     let mut partial_seen = 0usize;

@@ -181,7 +181,7 @@ fn dev_overlay_preview(app: AppHandle, mode: String, size: Option<String>) {
             let _ = app.emit("overlay-text", serde_json::json!({"text":"I also don't think there's a reason why, under the capture page, they should have an Add Capture button."}));
         }
         "done" => {
-            let _ = app.emit("overlay-state", serde_json::json!({"state":"done","text":"Deploy the new build to Acme Cloud and check the Acme panel.","ms":214,"app":"chrome","lang":"en","size":size}));
+            let _ = app.emit("overlay-state", serde_json::json!({"state":"done","text":"Deploy the new build to production and check the dashboard.","ms":214,"app":"chrome","lang":"en","size":size}));
         }
         "error" => {
             let _ = app.emit("overlay-state", serde_json::json!({"state":"error","message":"microphone: no input device","size":size}));

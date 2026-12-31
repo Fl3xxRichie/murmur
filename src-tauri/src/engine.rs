@@ -343,7 +343,7 @@ fn make_session<'m>(
     let opt = Options { low_cpu: s.low_cpu, ..Options::default() };
     let mut sess = Session::new(models, lang, opt)?;
     if s.context_aware {
-        // Explicit dictionary phrases with shallow-fusion bonus 3.0: rescues names like "Acme"/"Acme Cloud".
+        // Explicit dictionary phrases with shallow-fusion bonus 3.0: rescues uncommon names and product terms.
         // Measured on tinyasr: >= 4.0 makes the beam repeat hotwords over trailing silence; 3.0 stays clean.
         let phrases: Vec<&str> = dict
             .iter()

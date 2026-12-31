@@ -256,7 +256,7 @@ src-tauri/               Rust app
 vendor/tinyasr/          tinyasr crate source, pinned (Apache-2.0)
 tools/asr-probe/         CLI probe used to benchmark tinyasr on a WAV
 scripts/                 fetch_models.py, import_wispr.py, make_icon.py, cdp.mjs
-docs/                    screenshots/, wispr-flow-teardown.md
+docs/                    screenshots/, video/
 .github/workflows/     ci.yml (tests) and release.yml (tagged installer builds)
 ```
 
