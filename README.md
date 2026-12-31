@@ -27,6 +27,8 @@ let go. No account, no cloud, no subscription, no telemetry.
 
 [**Download the latest Windows installer**](https://github.com/Fl3xxRichie/murmur/releases/latest) from GitHub Releases. Each release includes `Murmur_<version>_x64-setup.exe` and a `SHA256SUMS.txt` checksum file.
 
+Murmur 0.1.17 and later can update themselves: open **Settings → Updates**, click **Check for updates**, and when a newer version exists click **Download and install**. The installer is verified against the updater key bundled in the app before it runs, then Murmur restarts. There are no background update checks; Murmur contacts GitHub only when you click the button. Users on 0.1.16 or older need to install 0.1.17 manually once.
+
 ![Murmur dictations window](docs/screenshots/dictations.png)
 
 ## Video
@@ -196,6 +198,7 @@ Strict matching means mentioning the words inside a sentence never changes the t
   only in debug builds.
 - `scripts/fetch_models.py` verifies SHA-256 hashes of the default model files.
 - No telemetry, analytics or crash reporting.
+- Update checks are opt-in: Murmur contacts GitHub Releases only when you click Settings → Updates → Check for updates. The installer is verified against the bundled updater public key before it runs.
 - Paste never destroys non-text clipboard content: if the clipboard holds an image or files, Murmur
   types the transcript instead. Previous clipboard text is restored only if the clipboard still holds
   the transcript after insertion.
@@ -304,11 +307,21 @@ Releases are built by [.github/workflows/release.yml](.github/workflows/release.
 2. Tag and push:
 
 ```bash
-git tag v0.1.16
-git push origin v0.1.16
+git tag v0.1.17
+git push origin v0.1.17
 ```
 
-The workflow fetches the models, builds the NSIS installer on `windows-latest`, writes `SHA256SUMS.txt`, and publishes a GitHub Release with the installer and checksums. Promo video files are hosted on their own `promo-v1` release, so app releases stay small.
+The workflow fetches the models, builds the NSIS installer on `windows-latest`, writes `SHA256SUMS.txt`, signs the installer for in-app updates, writes `latest.json`, and publishes a GitHub Release with the installer, its `.sig` file, the update manifest and checksums. Promo video files are hosted on their own `promo-v1` release, so app releases stay small.
+
+In-app updates use Tauri's updater with endpoint `https://github.com/Fl3xxRichie/murmur/releases/latest/download/latest.json` and a public key stored under `plugins.updater` in `tauri.conf.json`. The matching private key is not in the repository: it lives in the maintainer's `~/.tauri/murmur-updater.key` (plus its password file) and is stored as the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Local release builds need the same variables set, for example:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = "$env:USERPROFILE\.tauri\murmur-updater.key"
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = Get-Content "$env:USERPROFILE\.tauri\murmur-updater.password" -Raw
+npm run build
+```
+
+Losing that key means existing installs cannot verify future updates, so back it up. Rotating it requires a new manual install of a build carrying the new public key.
 
 ## Importing your Wispr Flow dictionary
 

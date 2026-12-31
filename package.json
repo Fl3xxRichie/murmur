@@ -1,6 +1,6 @@
 {
   "name": "murmur",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "private": true,
   "description": "Murmur - offline dictation for Windows",
   "scripts": {

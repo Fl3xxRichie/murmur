@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Murmur",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "identifier": "cc.crenel.murmur",
   "build": {
     "frontendDist": "../ui"
@@ -43,19 +43,35 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "resources": ["resources/models/*"],
+    "resources": [
+      "resources/models/*"
+    ],
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "installMode": "currentUser"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM0MzA5N0U5QzI2QUM2QkQKUldTOXhtckM2WmN3TkQ1dzhCUmRQQTA0WWVqam85VWdmVnowbUZ1NHhTSzZNK2RFME5keWdLdUUK",
+      "endpoints": [
+        "https://github.com/Fl3xxRichie/murmur/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

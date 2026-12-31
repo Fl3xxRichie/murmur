@@ -189,6 +189,7 @@ textarea { height: auto; min-height: 70px; padding: 10px 12px; resize: vertical;
 .btn.danger { color: var(--red); border-color: var(--red); background: var(--bg); }
 .btn.danger:hover { background: var(--red); color: var(--fg-inv); }
 .btn.small { height: 30px; padding: 0 12px; font-size: 11px; gap: 6px; }
+.btn:disabled { opacity: 0.5; cursor: default; pointer-events: none; }
 
 /* rows: dictionary / snippets lists */
 .list { display: flex; flex-direction: column; margin-bottom: 24px; background: #fff; border: 2px solid var(--border); box-shadow: var(--shadow); }
@@ -255,6 +256,9 @@ textarea { height: auto; min-height: 70px; padding: 10px 12px; resize: vertical;
 .setting-row:last-child { border-bottom: 0; }
 .setting-title { font-size: 13px; font-weight: 600; color: var(--fg); }
 .setting-sub { margin-top: 2px; max-width: 560px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.update-status.ok { color: var(--green); }
+.update-status.err { color: var(--red); }
+.update-notes { margin-top: 4px; padding: 12px 14px; border: 2px solid var(--border); background: var(--bg); font-size: 12.5px; line-height: 1.55; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 170px; overflow-y: auto; }
 .segmented { display: inline-flex; flex-wrap: wrap; gap: 6px; flex: none; }
 .segmented button { padding: 6px 12px; border: 2px solid var(--border); background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .segmented button:hover { background: var(--bg-dark); color: var(--fg-inv); }

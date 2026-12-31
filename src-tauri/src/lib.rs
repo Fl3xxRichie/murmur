@@ -308,6 +308,7 @@ pub fn run() {
             show_main(app);
         }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let handle = app.handle().clone();
             let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
@@ -376,6 +377,8 @@ pub fn run() {
         dev_run_wav,
         dismiss_overlay,
         edit_history,
+        check_update,
+        install_update,
     ]);
 
     #[cfg(not(debug_assertions))]
@@ -402,6 +405,8 @@ pub fn run() {
         quit_app,
         dismiss_overlay,
         edit_history,
+        check_update,
+        install_update,
     ]);
 
     builder
@@ -576,4 +581,78 @@ fn hide_main(app: AppHandle) {
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
+}
+
+// ---------------------------------------------------------------------------
+// updates (signed, opt-in; endpoint and public key live under plugins.updater)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    available: bool,
+    current: String,
+    version: Option<String>,
+    notes: Option<String>,
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<UpdateInfo, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let current = app.package_info().version.to_string();
+    let found = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    match found {
+        Some(u) => {
+            log_line(&format!("update: {} is available (running {current})", u.version));
+            Ok(UpdateInfo {
+                available: true,
+                current,
+                version: Some(u.version.clone()),
+                notes: u.body.clone(),
+            })
+        }
+        None => Ok(UpdateInfo { available: false, current, version: None, notes: None }),
+    }
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = app
+        .updater()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Murmur is already up to date".to_string())?;
+    let version = update.version.clone();
+    log_line(&format!("update: downloading {version}"));
+    let mut downloaded: u64 = 0;
+    let mut last_emit = std::time::Instant::now();
+    let progress_app = app.clone();
+    let done_app = app.clone();
+    update
+        .download_and_install(
+            move |chunk_length, content_length| {
+                downloaded += chunk_length as u64;
+                if last_emit.elapsed().as_millis() >= 120 {
+                    last_emit = std::time::Instant::now();
+                    let _ = progress_app.emit(
+                        "update-progress",
+                        serde_json::json!({"phase": "downloading", "downloaded": downloaded, "total": content_length}),
+                    );
+                }
+            },
+            move || {
+                let _ = done_app.emit("update-progress", serde_json::json!({"phase": "installing"}));
+            },
+        )
+        .await
+        .map_err(|e| {
+            let msg = format!("update {version} failed: {e}");
+            log_line(&format!("update: {msg}"));
+            msg
+        })?;
+    log_line(&format!("update: {version} installed, restarting"));
+    app.restart();
 }

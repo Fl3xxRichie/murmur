@@ -132,7 +132,7 @@ function renderEngine() {
   $("hotkeyHint").innerHTML = hotkeyMarkup();
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.16 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.17 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
@@ -731,6 +731,81 @@ $("btnClearHistory").addEventListener("click", async () => {
   toast("History cleared");
 });
 
+// ------------------------------- updates -------------------------------
+let updateBusy = false;
+let updateTarget = "";
+function setUpdateStatus(text, kind) {
+  const s = $("updateStatus");
+  s.textContent = text;
+  s.classList.toggle("ok", kind === "ok");
+  s.classList.toggle("err", kind === "err");
+}
+function setUpdateButtons() {
+  $("btnCheckUpdate").disabled = updateBusy;
+  $("btnInstallUpdate").disabled = updateBusy;
+}
+async function setUpdateVersionLabel() {
+  try {
+    const v = await window.__TAURI__.app.getVersion();
+    if (v) $("updateTitle").textContent = `Murmur ${v}`;
+  } catch (_) {}
+}
+async function checkForUpdates() {
+  if (updateBusy) return;
+  updateBusy = true;
+  setUpdateButtons();
+  $("btnInstallUpdate").style.display = "none";
+  $("updateNotes").style.display = "none";
+  setUpdateStatus("Checking for updates\u2026");
+  try {
+    const r = await call("check_update");
+    if (r.current) $("updateTitle").textContent = `Murmur ${r.current}`;
+    if (r.available) {
+      updateTarget = r.version || "";
+      setUpdateStatus(`Version ${r.version} is available. It installs over ${r.current} and restarts Murmur.`, "ok");
+      if (r.notes) {
+        $("updateNotes").textContent = r.notes;
+        $("updateNotes").style.display = "block";
+      }
+      $("btnInstallUpdate").style.display = "";
+      toast(`Update ${r.version} available`);
+    } else {
+      setUpdateStatus(`You are up to date on Murmur ${r.current}.`, "ok");
+    }
+  } catch (e) {
+    setUpdateStatus(`Update check failed: ${e}`, "err");
+  } finally {
+    updateBusy = false;
+    setUpdateButtons();
+  }
+}
+async function installUpdate() {
+  if (updateBusy) return;
+  updateBusy = true;
+  setUpdateButtons();
+  setUpdateStatus("Starting the download\u2026");
+  try {
+    await call("install_update");
+    setUpdateStatus("Installing the update. Murmur will restart when it finishes.");
+  } catch (e) {
+    updateBusy = false;
+    setUpdateButtons();
+    setUpdateStatus(`Update failed: ${e}`, "err");
+    toast("Update failed");
+  }
+}
+function onUpdateProgress(e) {
+  const p = (e && e.payload) || {};
+  const mb = (n) => (Number(n || 0) / 1048576).toFixed(1);
+  if (p.phase === "downloading") {
+    const total = p.total ? ` of ${mb(p.total)} MB` : "";
+    setUpdateStatus(`Downloading Murmur ${updateTarget}: ${mb(p.downloaded)} MB${total}\u2026`);
+  } else if (p.phase === "installing") {
+    setUpdateStatus("Download finished. Installing the update\u2026");
+  }
+}
+$("btnCheckUpdate").addEventListener("click", checkForUpdates);
+$("btnInstallUpdate").addEventListener("click", installUpdate);
 // ------------------------------- misc -------------------------------
 $("searchInput").addEventListener("input", () => {
   clearTimeout(searchTimer);
@@ -763,6 +838,8 @@ async function init() {
   await listen("history-changed", () => { refreshHistory(); });
   await listen("engine-ready", (e) => { engine = e.payload; renderEngine(); renderSettings(); });
   await listen("engine-error", (e) => { engine = { ready: false, error: e.payload, langs: [], model_dir: engine ? engine.model_dir : "" }; renderEngine(); toast("Engine error. See Settings"); });
+  await listen("update-progress", onUpdateProgress);
+  await setUpdateVersionLabel();
 
   if (!engine || (!engine.ready && !engine.error)) {
     const poll = setInterval(async () => {

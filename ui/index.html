@@ -22,7 +22,7 @@
       </svg>
       <span class="brand-text">
         <span class="brand-name">Murmur<span class="brand-tag">Local</span></span>
-        <span class="brand-sub">v0.1.16 / Offline voice</span>
+        <span class="brand-sub">v0.1.17 / Offline voice</span>
       </span>
     </div>
 
@@ -275,6 +275,21 @@
 
       <div class="panel">
         <div class="section-head">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></span>
+          <span class="section-heading"><span class="section-title">Updates</span><span class="section-sub">Signed installers from GitHub Releases. Murmur goes online only when you ask.</span></span>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title" id="updateTitle">Murmur 0.1.17</div><div class="setting-sub update-status" id="updateStatus">Updates are checked only when you click the button. Murmur stays offline otherwise.</div></div>
+          <div class="row-actions">
+            <button class="btn" id="btnCheckUpdate">Check for updates</button>
+            <button class="btn primary" id="btnInstallUpdate" style="display:none">Download and install</button>
+          </div>
+        </div>
+        <div class="update-notes" id="updateNotes" style="display:none"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
           <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 4l8.5 3.5L12 11z"/><path d="M3.5 7.5v9L12 20l8.5-3.5v-9M12 11v9"/></svg></span>
           <span class="section-heading"><span class="section-title">Storage</span><span class="section-sub">Local files for history, settings and recordings.</span></span>
         </div>
@@ -287,7 +302,7 @@
         </div>
       </div>
 
-      <div class="about" id="aboutLine">Murmur 0.1.16 · tinyasr (Apache-2.0) · offline</div>
+      <div class="about" id="aboutLine">Murmur 0.1.17 · tinyasr (Apache-2.0) · offline</div>
     </section>
 
   </main>
