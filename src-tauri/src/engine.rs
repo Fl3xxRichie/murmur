@@ -343,8 +343,10 @@ fn make_session<'m>(
     let opt = Options { low_cpu: s.low_cpu, ..Options::default() };
     let mut sess = Session::new(models, lang, opt)?;
     if s.context_aware {
-        // Explicit dictionary phrases with shallow-fusion bonus 3.0: rescues uncommon names and product terms.
-        // Measured on tinyasr: >= 4.0 makes the beam repeat hotwords over trailing silence; 3.0 stays clean.
+        // Feed the dictionary as raw sources and let tinyasr auto-extract the rare / OOV words; common
+        // single-token words are skipped. A score of 2.0 keeps normal words safe: forcing all 64 imported
+        // entries as hotwords at 3.0 turned "I meant Paul" into "Hermes Paul" and "3 PM" into "30 PM"
+        // in a measured take. Auto-extraction at 2.0 got both right.
         let phrases: Vec<&str> = dict
             .iter()
             .filter(|d| d.enabled && !d.phrase.trim().is_empty())
@@ -352,12 +354,13 @@ fn make_session<'m>(
             .take(64)
             .collect();
         if !phrases.is_empty() {
-            sess.set_context_phrases(&phrases, 3.0);
+            let sources: Vec<(&str, f32)> = phrases.iter().map(|p| (*p, 1.0)).collect();
+            sess.set_context(&sources, 2.0);
         } else {
             // No dictionary yet: fall back to auto-extracted rare words from the focused window.
             let ctx_text = format!("{} - {}", title.trim(), app_name.trim());
             if !title.trim().is_empty() || !app_name.trim().is_empty() {
-                sess.set_context(&[(&ctx_text, 1.0)], 0.0);
+                sess.set_context(&[(&ctx_text, 1.0)], 2.0);
             }
         }
     }
@@ -447,7 +450,7 @@ fn session_run(
     let mut open: Vec<Word> = Vec::new();
     let mut tail: Vec<Word> = Vec::new();
 
-    // Choose the language: fixed right away, or auto (tinylid) after the first second of audio.
+    // Choose the language: fixed right away, or auto (tinylid) after the first two seconds of audio.
     if settings.language != "auto" {
         match make_session(models, &settings.language, &settings, &dict, &title, &app_name) {
             Ok(s) => {
@@ -502,7 +505,9 @@ fn session_run(
                 }
 
                 if session.is_none() && settings.language == "auto" && lid_model.is_some() {
-                    if buffer.len() >= 16000 && last_lid_try.elapsed() >= Duration::from_millis(450) {
+                    // The check starts at 2 s: short clips are unreliable (one English take was called uk at 1 s
+                    // with p=0.67 and en from 2 s on). The 4 s top-1 fallback below still starts slow English takes.
+                    if buffer.len() >= 16000 * 2 && last_lid_try.elapsed() >= Duration::from_millis(450) {
                         last_lid_try = Instant::now();
                         let chosen = lid_model
                             .as_deref_mut()
@@ -1544,7 +1549,7 @@ fn cleanup_with_wait(
 
 /// Always appended to the user's cleanup prompt, so self-corrections resolve even when the saved
 /// prompt predates this rule or was customized without it.
-const SELF_CORRECTION_RULE: &str = "Resolve spoken self-corrections: when the speaker retracts or replaces something they said earlier in the same dictation (\"No, ...\", \"Wait, ...\", \"Actually, ...\", \"Sorry, ...\", \"Forget about ...\", \"Never mind\", \"Scratch that\", \"I mean ...\"), keep only the final intent and remove the retracted sentences, the earlier version and the correction markers. If instructions change several times, keep only the last one. Example: \"Open Spotify. No, don't open Spotify. Just open YouTube. No, forget about YouTube. Open Chrome.\" -> \"Open Chrome.\" Never remove a negation that is part of the actual message; only remove words the speaker explicitly took back. Output only the formatted text.";
+const SELF_CORRECTION_RULE: &str = "Resolve spoken self-corrections: when the speaker retracts or replaces something they said earlier in the same dictation (\"No, ...\", \"Wait, ...\", \"Actually, ...\", \"Sorry, ...\", \"Forget about ...\", \"Never mind\", \"Scratch that\", \"I mean ...\"), keep only the final intent and remove the retracted sentences, the earlier version and the correction markers. If instructions change several times, keep only the last one. Example: \"Open Spotify. No, don't open Spotify. Just open YouTube. No, forget about YouTube. Open Chrome.\" -> \"Open Chrome.\" Never remove a negation that is part of the actual message; only remove words the speaker explicitly took back. Only remove words the speaker explicitly retracted. Never drop a sentence that adds a reason, detail or context, such as \"The weather might be terrible.\" or \"Should be fine.\" Output only the formatted text.";
 
 fn cleanup_system_prompt(base: &str, style: &str) -> String {
     let base = base.trim();
@@ -1655,6 +1660,7 @@ mod tests {
         assert!(p.starts_with("Custom prompt. "), "{p}");
         assert!(p.contains("Resolve spoken self-corrections"), "{p}");
         assert!(p.contains("keep only the final intent"), "{p}");
+        assert!(p.contains("Never drop a sentence that adds a reason"), "{p}");
         assert!(p.ends_with("Formal: full capitalization and punctuation."), "{p}");
         let bare = cleanup_system_prompt("   ", "casual");
         assert!(bare.starts_with("Resolve spoken self-corrections"), "{bare}");

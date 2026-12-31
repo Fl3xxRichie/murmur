@@ -27,7 +27,7 @@ let go. No account, no cloud, no subscription, no telemetry.
 
 [**Download the latest Windows installer**](https://github.com/Fl3xxRichie/murmur/releases/latest) from GitHub Releases. Each release includes `Murmur_<version>_x64-setup.exe` and a `SHA256SUMS.txt` checksum file.
 
-**New in 0.1.19:** an in-app About page listing everything Murmur does, with [Spoken corrections](#spoken-corrections) (new in 0.1.18) highlighted in Settings and About. See the [v0.1.19 release notes](https://github.com/Fl3xxRichie/murmur/releases/tag/v0.1.19).
+**New in 0.1.20:** steadier recognition with large dictionaries (rare-word biasing at 2.0 instead of forcing every entry as a hotword), a 2 second minimum before automatic language detection can lock, and AI cleanup that never drops a sentence you did not retract. See the [v0.1.20 release notes](https://github.com/Fl3xxRichie/murmur/releases/tag/v0.1.20).
 
 The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**. You can verify the download against `SHA256SUMS.txt` from the same release.
 
@@ -211,8 +211,16 @@ open YouTube. No, forget about YouTube. Open Chrome."), the final intent is what
 Murmur handles this in two layers:
 
 - **AI cleanup** always appends a self-correction rule to the system prompt, so the model drops the
-  retracted sentences and correction markers and keeps only the last instruction. This is the most
-  accurate path and needs an AI cleanup endpoint.
+  retracted sentences and correction markers and keeps only the last instruction. It is told never to
+  drop a sentence that adds a reason or detail (such as "The weather might be terrible.") unless the
+  speaker took it back. This is the most accurate path and needs an AI cleanup endpoint.
+- **Dictionary recognition bias** feeds the enabled Dictionary entries to tinyasr as raw sources and
+  lets it auto-extract rare or out-of-vocabulary words at score 2.0, instead of forcing every entry
+  as a hotword at 3.0. With imported dictionaries of 60+ terms, the old hotword list could turn
+  "I meant Paul" into "Hermes Paul" and "3 PM" into "30 PM"; auto-extraction at 2.0 avoids both.
+- **Automatic language detection** waits for 2 seconds of audio before using a confident tinylid
+  result, because short English clips can be misread as Ukrainian. Slow takes still fall back at 4
+  seconds.
 - **Resolve spoken corrections** (Settings, on by default) is a deterministic offline pass for
   English. It removes a previous instruction when a following sentence starts with a correction
   marker ("No, ...", "Wait, ...", "Sorry, ...", "Actually, ...", "Forget about ...", "Scratch that",
@@ -343,8 +351,8 @@ Releases are built by [.github/workflows/release.yml](.github/workflows/release.
 2. Tag and push:
 
 ```bash
-git tag v0.1.19
-git push origin v0.1.19
+git tag v0.1.20
+git push origin v0.1.20
 ```
 
 The workflow fetches the models, builds the NSIS installer on `windows-latest`, writes `SHA256SUMS.txt`, signs the installer for in-app updates, writes `latest.json`, and publishes a GitHub Release with the installer, its `.sig` file, the update manifest and checksums. Promo video files are hosted on their own `promo-v1` release, so app releases stay small.

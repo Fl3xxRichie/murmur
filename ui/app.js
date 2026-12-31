@@ -133,7 +133,7 @@ function renderEngine() {
   document.querySelectorAll(".about-hotkey").forEach((n) => { n.innerHTML = hotkeyMarkup(); });
   if (settings) {
     $("aboutLine").textContent =
-      "Murmur 0.1.19 · tinyasr (Apache-2.0) · offline" +
+      "Murmur 0.1.20 · tinyasr (Apache-2.0) · offline" +
       (engine && engine.langs && engine.langs.length ? ` · models: ${engine.langs.join(", ")}` : "");
   }
 }
